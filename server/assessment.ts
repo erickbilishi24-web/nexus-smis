@@ -210,7 +210,7 @@ export async function listReportLearners(userId: number) {
   }));
 }
 
-export async function ensureAssessment(scope: AssessmentScope, userId: number, allowInactiveTerm = false) {
+export async function ensureAssessment(scope: AssessmentScope, userId: number, allowInactiveTerm = false, allowCreate = true) {
   const db = await requireDb();
   const access = await actorAccess(userId);
   const schoolId = await actorSchoolId(userId);
@@ -220,6 +220,7 @@ export async function ensureAssessment(scope: AssessmentScope, userId: number, a
     await assertAssessmentAccess(existing, userId, access.isAdmin);
     return existing;
   }
+  if (!allowCreate) throw new Error("ASSESSMENT_MUST_BE_CREATED_BY_ADMINISTRATOR");
   const allocation = await allocationForScope(scope, userId, access.isAdmin);
 
   const grade = (await db.select().from(grades).where(eq(grades.id, scope.gradeId)).limit(1))[0];
