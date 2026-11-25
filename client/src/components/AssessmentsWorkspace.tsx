@@ -38,6 +38,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
   const returnHistory = trpc.smis.assessments.returnHistory.useQuery(undefined, { enabled: batchApprovalAccess.data === true });
   const inactiveTermOverrides = trpc.smis.assessments.inactiveTermOverrides.useQuery(undefined, { enabled: inactiveTermOverrideAccess.data === true });
   const creationAccess = trpc.smis.assessments.creationAccess.useQuery();
+  const entryAccess = trpc.smis.assessments.entryAccess.useQuery();
   const wholeClassAccess = trpc.smis.assessments.wholeClassAccess.useQuery();
   const catalog = trpc.smis.people.catalog.useQuery(undefined, { enabled: mayReview });
   const [newGrade, setNewGrade] = useState("");
@@ -418,7 +419,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
       </select></label>}
       {mode === "entry" ? <label className="text-xs font-bold text-[#53675d]">Assessment type<select value={assessmentType} onChange={event => { setAssessmentType(event.target.value as AssessmentType); setAssessmentId(null); }} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-[#fffefa] px-3 py-2.5 text-sm"><option value="mid_term">{(settings.data?.assessmentCategories as string[] | undefined)?.[0] ?? "Mid-Term"}</option><option value="end_term">{(settings.data?.assessmentCategories as string[] | undefined)?.[1] ?? "End-Term"}</option></select></label> : <div className="text-xs text-[#718077]">Choose Mid-Term, End-Term, or Average below.</div>}
       {mode === "entry" && creationAccess.data === true && <label className="text-xs font-bold text-[#53675d]">Create New Assessment<input value={customTitle} onChange={event => setCustomTitle(event.target.value)} maxLength={120} placeholder="Optional custom title" className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-[#fffefa] px-3 py-2.5 text-sm" /></label>}
-      {mode === "entry" && creationAccess.data === true && <button type="button" onClick={openSelected} disabled={!scope || openAssessment.isPending} className="action-button justify-center disabled:opacity-50">{openAssessment.isPending ? "Loading…" : "Load learner roster"}</button>}
+      {mode === "entry" && entryAccess.data === true && <button type="button" onClick={openSelected} disabled={!scope || openAssessment.isPending} className="action-button justify-center disabled:opacity-50">{openAssessment.isPending ? "Loading…" : "Load learner roster"}</button>}
     </section>
     {!scopes.isLoading && !scopes.data?.length && <section className="rounded-xl border border-dashed border-[#ccd8ce] bg-[#f7f8f3] p-5">
       <h2 className="font-bold text-[#28483f]">No active teacher allocations</h2>

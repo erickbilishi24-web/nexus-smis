@@ -4,7 +4,7 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
-import { MANAGE_PERMISSIONS, assignedRoles, canCreateAssessments, canViewWholeClassMarklist } from "./access";
+import { MANAGE_PERMISSIONS, assignedRoles, canCreateAssessments, canOpenAllocatedAssessments, canViewWholeClassMarklist } from "./access";
 import { AdminError, AUDIT_MODULES, adminCatalog, adminOverview, changeAdminAssignment, changeAdminRole, createAdminUser, createSchool, deleteAdminUser, getAdminUser, getPermissionMatrixView, listAdminUsers, listAuditTrail, listMySchoolMemberships, listSchoolCodeHistory, listSchoolTeachers, listSchools, getPublicSchoolIdentity, resetAdminPassword, setAccountState, setAdminRoles, setRolePermission, setUserPermissionOverride, switchMySchool, updateAdminUser, updateSchool, setSchoolStatus } from "./administration";
 import { batchApproveAssessments, batchReturnAssessments, correctLockedAssessmentMark, ensureAssessment, getActiveAssessmentTerm, getAssessmentEntries, getAssessmentReportCard, getClassMarklist, getPerformanceReports, listAssessmentApprovals, listAssessmentReturnHistory, listAssessmentScopes, listInactiveTermOverrides, listReportLearners, reviewAssessment, saveAssessmentMarks, setAssessmentFinalState, submitAssessment } from "./assessment";
 import { adminResetIamPassword, changeIamPassword, loginWithIam, logoutIam, requestIamPasswordReset, resetIamPassword, safeAuthProfile } from "./iam";
@@ -160,7 +160,7 @@ const resourceInput = z.object({ categoryId: z.number().int().positive(), title:
 const resourceManagerProcedure = protectedProcedure.use(async ({ ctx, next }) => { if (!canManageResourceHub(ctx.user)) throw new TRPCError({ code: "FORBIDDEN", message: "RESOURCE_HUB_MANAGEMENT_FORBIDDEN" }); return next(); });
 const resourceMutation = async <T>(fn: () => Promise<T>) => { try { return await fn(); } catch (error) { throw new TRPCError({ code: "BAD_REQUEST", message: error instanceof Error ? error.message : "RESOURCE_HUB_SAVE_FAILED" }); } };
 const assessmentCreationProcedure = protectedProcedure.use(async ({ ctx, next }) => {
-  if (!await canCreateAssessments(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "ASSESSMENT_CREATION_ADMIN_ONLY" });
+  if (!await canOpenAllocatedAssessments(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN", message: "ASSESSMENT_SCOPE_FORBIDDEN" });
   return next();
 });
 const wholeClassMarklistProcedure = protectedProcedure.use(async ({ ctx, next }) => {
@@ -289,6 +289,7 @@ export const appRouter = router({
       inactiveTermOverrideAccess: protectedProcedure.query(async ({ ctx }) => (await assignedRoles(ctx.user.id)).some(role => ["admin", "super_admin", "deputy_head"].includes(role))),
       inactiveTermOverrides: protectedProcedure.query(({ ctx }) => listInactiveTermOverrides(currentUserId(ctx.user))),
       creationAccess: protectedProcedure.query(({ ctx }) => canCreateAssessments(ctx.user.id)),
+      entryAccess: protectedProcedure.query(({ ctx }) => canOpenAllocatedAssessments(ctx.user.id)),
       wholeClassAccess: protectedProcedure.query(({ ctx }) => canViewWholeClassMarklist(ctx.user.id, ctx.user.role)),
       reviewAccess: protectedProcedure.query(({ ctx }) => userCan(ctx.user.id, ctx.user.role, "settings.edit")),
       batchApprovalAccess: protectedProcedure.query(({ ctx }) => userCan(ctx.user.id, ctx.user.role, "settings.edit")),

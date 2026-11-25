@@ -109,10 +109,12 @@ export async function assignedRoles(userId: number): Promise<string[]> {
 
 export async function canCreateAssessments(userId: number): Promise<boolean> {
   const roles = await assignedRoles(userId);
+  return rolesCanCreateAssessments(roles);
+}
+
+export async function canOpenAllocatedAssessments(userId: number): Promise<boolean> {
+  const roles = await assignedRoles(userId);
   if (rolesCanCreateAssessments(roles)) return true;
-  // Subject teachers may open and enter their own assessment rosters. The
-  // assessment service still verifies the exact school, year, term, class,
-  // subject, and teacher allocation before creating or returning any record.
   const db = await requireDb();
   const allocation = (await db.select({ id: teacherAllocations.id })
     .from(teacherAllocations)
