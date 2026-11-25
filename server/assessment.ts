@@ -790,7 +790,12 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
     eq(reportCards.assessmentType, input.assessmentType),
   )).limit(1))[0];
   if (!existing) {
-    await db.insert(reportCards).values({ ...input, schoolId, status: "draft", generatedByUserId: userId });
+    // The live preview query and bulk Generate action can request the same
+    // learner concurrently. Make row creation idempotent so a unique-key
+    // race cannot hide an otherwise valid report card.
+    await db.insert(reportCards).values({ ...input, schoolId, status: "draft", generatedByUserId: userId }).onDuplicateKeyUpdate({
+      set: { updatedAt: new Date() },
+    });
   }
   const report = existing ?? (await db.select().from(reportCards).where(and(
     eq(reportCards.schoolId, schoolId),

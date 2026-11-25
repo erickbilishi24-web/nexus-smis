@@ -105,7 +105,11 @@ export function IntegratedReportCardView({ canReview = false }: { canReview?: bo
         setGenerationProgress({ completed: reports.length, total: selectedLearnerIds.length });
       }
       toast.success(`${reports.length} report card${reports.length === 1 ? "" : "s"} generated from saved teacher marks`);
-    } catch (error) { setGenerationError(toUserError(error)); }
+    } catch (error) {
+      // Preserve any cards already fetched so one failed learner does not
+      // make successful cards disappear from a multi-learner generation.
+      setGenerationError(toUserError(error));
+    }
     finally { setIsGenerating(false); }
   };
   const refreshReportCards = async () => {
