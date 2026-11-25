@@ -734,6 +734,7 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
     eq(teacherAllocations.gradeId, learnerRow.learner.gradeId),
     eq(teacherAllocations.academicYear, input.academicYear),
     eq(teacherAllocations.term, input.term),
+    eq(teacherAllocations.status, "active"),
   ];
   if (!canViewWholeClass) allocationFilters.push(eq(teacherAllocations.teacherUserId, userId));
   const allocations = await db.select({ allocation: teacherAllocations, subject: subjects, staff: staffProfiles })
