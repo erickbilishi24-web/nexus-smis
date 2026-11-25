@@ -389,6 +389,7 @@ function IamLoginCard() {
 }
 export default function Home() {
   const { user, loading, isAuthenticated, logout } = useAuth();
+  const isSchoolLoginPath = /^\/school\/[^/]+\/login\/?$/i.test(window.location.pathname);
   const { theme, toggleTheme } = useTheme();
   const schoolSettings = trpc.smis.settings.get.useQuery(undefined, { enabled: isAuthenticated });
   const memberships = trpc.smis.administration.memberships.useQuery(undefined, { enabled: isAuthenticated });
@@ -418,7 +419,7 @@ export default function Home() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-  if (loading) return <div className="flex min-h-screen items-center justify-center bg-[#f7f4ed] text-sm font-semibold text-[#1d6a57]">Loading your collaboration workspace…</div>;
+  if (loading) return isSchoolLoginPath ? <IamLoginCard /> : <div className="flex min-h-screen items-center justify-center bg-[#f7f4ed] text-sm font-semibold text-[#1d6a57]">Loading your collaboration workspace…</div>;
   if (!isAuthenticated) return <IamLoginCard />;
   if (user?.mustChangePassword) return <MandatoryPasswordChange user={user} onDone={() => window.location.reload()} />;
   const displayName = user?.username || user?.name || user?.email?.split("@")[0] || "Collaborator"; const displayRole = user?.role === "admin" || isMasterAdmin ? "Administrator" : "Collaborator"; const handleLogout = () => { void logout().then(() => window.location.reload()).catch(() => toast.error("Unable to sign out. Please try again.")); };

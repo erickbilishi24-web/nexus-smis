@@ -421,7 +421,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
       {mode === "entry" && creationAccess.data === true && <label className="text-xs font-bold text-[#53675d]">Create New Assessment<input value={customTitle} onChange={event => setCustomTitle(event.target.value)} maxLength={120} placeholder="Optional custom title" className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-[#fffefa] px-3 py-2.5 text-sm" /></label>}
       {mode === "entry" && entryAccess.data === true && <button type="button" onClick={openSelected} disabled={!scope || openAssessment.isPending} className="action-button justify-center disabled:opacity-50">{openAssessment.isPending ? "Loading…" : "Load learner roster"}</button>}
     </section>
-    {!scopes.isLoading && !scopes.data?.length && <section className="rounded-xl border border-dashed border-[#ccd8ce] bg-[#f7f8f3] p-5">
+    {mayReview && !scopes.isLoading && !scopes.data?.length && <section className="rounded-xl border border-dashed border-[#ccd8ce] bg-[#f7f8f3] p-5">
       <h2 className="font-bold text-[#28483f]">No active teacher allocations</h2>
       <p className="mt-1 max-w-3xl text-sm text-[#718077]">Assessment scopes come from existing classes, learning areas, staff and teacher allocations. No sample results are generated. Add the missing master data below, then add staff and learners in People and create allocations.</p>
       {mayReview && (!catalog.data?.grades.length || !catalog.data?.subjects.length) && <div className="mt-4 grid gap-5 lg:grid-cols-2">
