@@ -221,6 +221,23 @@ export async function ensureAssessment(scope: AssessmentScope, userId: number, a
     if (access.isAdmin) await provisionAssessmentSet(scope, schoolId, userId);
     return existing;
   }
+  const periodExists = (await db.select({ id: assessments.id })
+    .from(assessments)
+    .where(and(
+      eq(assessments.schoolId, schoolId),
+      eq(assessments.academicYear, scope.academicYear),
+      eq(assessments.term, scope.term),
+      eq(assessments.assessmentType, scope.assessmentType),
+    ))
+    .limit(1))[0];
+  if (periodExists) {
+    await provisionAssessmentSet(scope, schoolId, access.isAdmin ? userId : null);
+    const provisioned = await assessmentForScope(scope, schoolId);
+    if (provisioned) {
+      await assertAssessmentAccess(provisioned, userId, access.isAdmin);
+      return provisioned;
+    }
+  }
   if (!allowCreate) throw new Error("ASSESSMENT_MUST_BE_CREATED_BY_ADMINISTRATOR");
   const allocation = await allocationForScope(scope, userId, access.isAdmin);
 
@@ -253,7 +270,7 @@ export async function ensureAssessment(scope: AssessmentScope, userId: number, a
   return created;
 }
 
-async function provisionAssessmentSet(scope: AssessmentScope, schoolId: number, administratorId: number) {
+async function provisionAssessmentSet(scope: AssessmentScope, schoolId: number, administratorId: number | null) {
   const db = await requireDb();
   const allocations = await db.select({ gradeId: teacherAllocations.gradeId, subjectId: teacherAllocations.subjectId, teacherUserId: teacherAllocations.teacherUserId })
     .from(teacherAllocations)
@@ -272,7 +289,7 @@ async function provisionAssessmentSet(scope: AssessmentScope, schoolId: number, 
     const title = `${grade.name}${grade.stream ? ` ${grade.stream}` : ""} · ${subject.name} · ${scope.assessmentType.replace("_", " ")}`;
     try {
       const inserted = (await db.insert(assessments).values({ schoolId, title, term: scope.term, academicYear: scope.academicYear, gradeId: allocation.gradeId, subjectId: allocation.subjectId, teacherUserId: allocation.teacherUserId, assessmentType: scope.assessmentType, status: "draft" }).$returningId())[0];
-      if (inserted?.id) await writeAudit(administratorId, "assessment.create", "assessment", inserted.id, { provisioned: true, academicYear: scope.academicYear, term: scope.term, assessmentType: scope.assessmentType, gradeId: allocation.gradeId, subjectId: allocation.subjectId });
+      if (inserted?.id && administratorId !== null) await writeAudit(administratorId, "assessment.create", "assessment", inserted.id, { provisioned: true, academicYear: scope.academicYear, term: scope.term, assessmentType: scope.assessmentType, gradeId: allocation.gradeId, subjectId: allocation.subjectId });
     } catch {
       // A concurrent administrator may have provisioned this scope already.
     }
