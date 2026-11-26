@@ -731,19 +731,30 @@ export async function getSubjectGradeDistributionReport(input: { academicYear: n
   const assessmentRows = await db.select().from(assessments).where(and(eq(assessments.schoolId, schoolId), eq(assessments.gradeId, input.gradeId), eq(assessments.academicYear, input.academicYear), eq(assessments.term, input.term), eq(assessments.assessmentType, input.assessmentType)));
   const assessmentIds = assessmentRows.map(row => row.id);
   const markRows = assessmentIds.length ? await db.select().from(marks).where(and(eq(marks.schoolId, schoolId), inArray(marks.assessmentId, assessmentIds), inArray(marks.learnerId, roster.map(row => row.id)))) : [];
+  const previousAssessmentRows = await db.select().from(assessments).where(and(eq(assessments.schoolId, schoolId), eq(assessments.gradeId, input.gradeId), eq(assessments.academicYear, input.academicYear - 1), eq(assessments.term, input.term), eq(assessments.assessmentType, input.assessmentType)));
+  const previousAssessmentIds = previousAssessmentRows.map(row => row.id);
+  const previousMarks = previousAssessmentIds.length ? await db.select().from(marks).where(and(eq(marks.schoolId, schoolId), inArray(marks.assessmentId, previousAssessmentIds))) : [];
   const subjectIds = Array.from(new Set(assessmentRows.map(row => row.subjectId)));
   const subjectRows = subjectIds.length ? await db.select().from(subjects).where(and(eq(subjects.schoolId, schoolId), inArray(subjects.id, subjectIds))).orderBy(subjects.name) : [];
+  const allocationRows = subjectIds.length ? await db.select({ allocation: teacherAllocations, staff: staffProfiles }).from(teacherAllocations).leftJoin(staffProfiles, eq(staffProfiles.userId, teacherAllocations.teacherUserId)).where(and(eq(teacherAllocations.schoolId, schoolId), eq(teacherAllocations.gradeId, input.gradeId), eq(teacherAllocations.academicYear, input.academicYear), eq(teacherAllocations.term, input.term), eq(teacherAllocations.status, "active"), inArray(teacherAllocations.subjectId, subjectIds))) : [];
+  const teacherBySubject = new Map<number, string[]>()
+  for (const row of allocationRows) { const name = row.staff?.displayName ?? `User ${row.allocation.teacherUserId}`; teacherBySubject.set(row.allocation.subjectId, [...(teacherBySubject.get(row.allocation.subjectId) ?? []), name]); }
   const points: Record<string, number> = { EE1: 8, EE2: 7, ME1: 6, ME2: 5, AE1: 4, AE2: 3, BE1: 2, BE2: 1 };
   const rows = subjectRows.map(subject => {
     const values = markRows.filter(row => row.subjectId === subject.id).map(row => Number(row.score ?? row.average)).filter(Number.isFinite);
     const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
     const level = mean == null ? null : cbcLevel(mean);
+    const previousValues = previousMarks.filter(row => row.subjectId === subject.id).map(row => Number(row.score ?? row.average)).filter(Number.isFinite);
+    const previousMean = previousValues.length ? previousValues.reduce((sum, value) => sum + value, 0) / previousValues.length : null;
+    const previousLevel = previousMean == null ? null : cbcLevel(previousMean);
     const counts = Object.fromEntries(Object.keys(points).map(code => [code, 0]));
     for (const row of markRows.filter(item => item.subjectId === subject.id)) { const code = row.cbcLevel ?? (row.score == null ? null : cbcLevel(Number(row.score))); if (code && code in counts) counts[code] += 1; }
-    return { subject: subject.name, code: subject.code, ...counts, entry: values.length, x: null, y: null, avgMarks: mean == null ? null : Math.round(mean * 1000) / 1000, avgPoints: level ? points[level] : null, pos: null, level, prevPoints: null, dev: null };
+    const avgPoints = level ? points[level] : null;
+    const prevPoints = previousLevel ? points[previousLevel] : null;
+    return { subject: subject.name, code: subject.code, teacherNames: teacherBySubject.get(subject.id) ?? [], ...counts, entry: values.length, x: null, y: null, avgMarks: mean == null ? null : Math.round(mean * 1000) / 1000, avgPoints, pos: null, level, prevPoints, dev: avgPoints == null || prevPoints == null ? null : Math.round((avgPoints - prevPoints) * 100) / 100 };
   });
   const overall = Object.fromEntries(Object.keys(points).map(code => [code, rows.reduce((sum, row) => sum + Number(row[code as keyof typeof row] ?? 0), 0)]));
-  return { schoolName: school?.schoolName ?? "School", logoPath: school?.logoPath ?? null, grade: gradeRow, academicYear: input.academicYear, term: input.term, assessmentType: input.assessmentType, examName: input.assessmentType === "mid_term" ? "MIDTERM" : "ENDTERM", candidates: roster.length, rows, overall };
+  return { schoolName: school?.schoolName ?? "School", logoPath: school?.logoPath ?? null, grade: gradeRow, academicYear: input.academicYear, term: input.term, assessmentType: input.assessmentType, examName: input.assessmentType === "mid_term" ? "MIDTERM" : "ENDTERM", candidates: roster.length, rows, overall, streamTeacherSummary: [{ stream: gradeRow.stream ?? "", teachers: Array.from(new Set(allocationRows.map(row => row.staff?.displayName ?? `User ${row.allocation.teacherUserId}`))), entry: roster.length, avgMarks: rows.length ? rows.reduce((sum, row) => sum + (row.avgMarks ?? 0), 0) / rows.filter(row => row.avgMarks != null).length || null : null, avgPoints: rows.length ? rows.reduce((sum, row) => sum + (row.avgPoints ?? 0), 0) / rows.filter(row => row.avgPoints != null).length || null : null }] };
 }
 
 export async function getAssessmentReportCard(input: { learnerId: number; academicYear: number; term: string; assessmentType: AssessmentType }, userId: number) {
