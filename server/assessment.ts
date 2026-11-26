@@ -721,6 +721,31 @@ export async function getPerformanceReports(input: { academicYear: number; term:
   return { academicYear: input.academicYear, term: input.term, grades: gradeRows, rows: byGrade, subjects: bySubject };
 }
 
+export async function getSubjectGradeDistributionReport(input: { academicYear: number; term: string; gradeId: number; assessmentType: AssessmentType }, userId: number) {
+  const db = await requireDb();
+  const schoolId = await actorSchoolId(userId);
+  const gradeRow = (await db.select({ id: grades.id, name: grades.name, stream: grades.stream }).from(grades).where(and(eq(grades.id, input.gradeId), eq(grades.schoolId, schoolId))).limit(1))[0];
+  if (!gradeRow) throw new Error("GRADE_NOT_FOUND");
+  const school = (await db.select().from(schoolSettings).where(eq(schoolSettings.schoolId, schoolId)).limit(1))[0] ?? null;
+  const roster = await db.select({ id: learners.id }).from(learners).where(and(eq(learners.schoolId, schoolId), eq(learners.gradeId, input.gradeId), eq(learners.status, "active")));
+  const assessmentRows = await db.select().from(assessments).where(and(eq(assessments.schoolId, schoolId), eq(assessments.gradeId, input.gradeId), eq(assessments.academicYear, input.academicYear), eq(assessments.term, input.term), eq(assessments.assessmentType, input.assessmentType)));
+  const assessmentIds = assessmentRows.map(row => row.id);
+  const markRows = assessmentIds.length ? await db.select().from(marks).where(and(eq(marks.schoolId, schoolId), inArray(marks.assessmentId, assessmentIds), inArray(marks.learnerId, roster.map(row => row.id)))) : [];
+  const subjectIds = Array.from(new Set(assessmentRows.map(row => row.subjectId)));
+  const subjectRows = subjectIds.length ? await db.select().from(subjects).where(and(eq(subjects.schoolId, schoolId), inArray(subjects.id, subjectIds))).orderBy(subjects.name) : [];
+  const points: Record<string, number> = { EE1: 8, EE2: 7, ME1: 6, ME2: 5, AE1: 4, AE2: 3, BE1: 2, BE2: 1 };
+  const rows = subjectRows.map(subject => {
+    const values = markRows.filter(row => row.subjectId === subject.id).map(row => Number(row.score ?? row.average)).filter(Number.isFinite);
+    const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+    const level = mean == null ? null : cbcLevel(mean);
+    const counts = Object.fromEntries(Object.keys(points).map(code => [code, 0]));
+    for (const row of markRows.filter(item => item.subjectId === subject.id)) { const code = row.cbcLevel ?? (row.score == null ? null : cbcLevel(Number(row.score))); if (code && code in counts) counts[code] += 1; }
+    return { subject: subject.name, code: subject.code, ...counts, entry: values.length, x: null, y: null, avgMarks: mean == null ? null : Math.round(mean * 1000) / 1000, avgPoints: level ? points[level] : null, pos: null, level, prevPoints: null, dev: null };
+  });
+  const overall = Object.fromEntries(Object.keys(points).map(code => [code, rows.reduce((sum, row) => sum + Number(row[code as keyof typeof row] ?? 0), 0)]));
+  return { schoolName: school?.schoolName ?? "School", logoPath: school?.logoPath ?? null, grade: gradeRow, academicYear: input.academicYear, term: input.term, assessmentType: input.assessmentType, examName: input.assessmentType === "mid_term" ? "MIDTERM" : "ENDTERM", candidates: roster.length, rows, overall };
+}
+
 export async function getAssessmentReportCard(input: { learnerId: number; academicYear: number; term: string; assessmentType: AssessmentType }, userId: number) {
   const db = await requireDb();
   const schoolId = await actorSchoolId(userId);
@@ -748,10 +773,13 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
     eq(assessments.term, input.term),
     eq(assessments.assessmentType, input.assessmentType),
   ));
-  // Marklists can show teacher-entered work immediately, but report cards are
-  // publication outputs and must only use marks that passed class/school review.
-  const approvedAssessments = periodAssessments.filter(row => row.status === "approved" || row.status === "locked");
-  const ids = approvedAssessments.map(row => row.id);
+  // Prefer finalized assessments, but do not blank a report card while marks
+  // are still in the normal teacher-entry/review workflow. If no finalized
+  // subject exists for this period, use the saved period assessment rows so
+  // the report card reflects the marks already entered by subject teachers.
+  const finalizedAssessments = periodAssessments.filter(row => row.status === "approved" || row.status === "locked");
+  const sourceAssessments = finalizedAssessments.length ? finalizedAssessments : periodAssessments;
+  const ids = sourceAssessments.map(row => row.id);
   const saved = ids.length
     ? await db.select().from(marks).where(and(eq(marks.schoolId, schoolId), eq(marks.learnerId, input.learnerId), inArray(marks.assessmentId, ids)))
     : [];
@@ -761,7 +789,8 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
   const allocationBySubject = new Map(allocations.map(row => [row.subject.id, row]));
   const marksheet = Array.from(new Map(scopedSubjects.map(row => [row.subject.id, row])).values()).map(row => {
     const assessment = periodAssessments.find(item => item.subjectId === row.subject.id);
-    const approvedAssessment = approvedAssessments.find(item => item.subjectId === row.subject.id);
+    const finalizedAssessment = finalizedAssessments.find(item => item.subjectId === row.subject.id);
+    const sourceAssessment = sourceAssessments.find(item => item.subjectId === row.subject.id);
     const mark = savedBySubject.get(row.subject.id);
     const assignment = allocationBySubject.get(row.subject.id);
     return {
@@ -772,7 +801,7 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
       average: mark?.average == null ? null : Number(mark.average),
       cbcLevel: mark?.cbcLevel ?? null,
       teacherRemark: mark?.teacherRemark ?? null,
-      assessmentStatus: approvedAssessment?.status ?? (assessment?.status ?? "missing"),
+      assessmentStatus: finalizedAssessment?.status ?? (sourceAssessment?.status ?? assessment?.status ?? "missing"),
       teacherName: assignment?.staff?.displayName ?? null,
     };
   });
