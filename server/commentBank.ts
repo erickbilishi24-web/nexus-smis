@@ -94,11 +94,15 @@ export async function generateAcademicRemark(input: { learnerId: number; academi
   if (!allowed) throw new Error("REPORT_COMMENT_FORBIDDEN");
   const report = await getAssessmentReportCard(input, input.userId);
   const performance = report.marksheet.map(row => ({ subject: row.subject.name, mark: row.score, level: row.cbcLevel, teacherRemark: row.teacherRemark })).filter(row => row.mark !== null || row.teacherRemark);
+  const scored = performance.filter(row => typeof row.mark === "number").sort((a, b) => (b.mark as number) - (a.mark as number));
+  if (!scored.length) throw new Error("AI_REMARK_REQUIRES_SAVED_MARKS");
+  const strongestAreas = scored.slice(0, 3).map(row => `${row.subject}: ${row.mark}%`);
+  const weakestAreas = scored.slice(-3).reverse().map(row => `${row.subject}: ${row.mark}%`);
   const response = await invokeLLM({
     model: "gpt-5-mini",
     messages: [
-      { role: "system", content: "Write one warm, professional Kenyan CBC report-card remark for a learner. Use only the supplied performance data. Do not mention AI, invent facts, diagnose the learner, or use a grade/mark not supplied. Keep it between 25 and 45 words and suitable for a Class Teacher. Output only the remark." },
-      { role: "user", content: JSON.stringify({ learner: report.learner.fullName, grade: report.grade?.name ?? null, term: report.term, assessmentType: report.assessmentType, overall: report.overall, attendance: report.attendance, performance }) },
+      { role: "system", content: "Write one warm, professional Kenyan CBC report-card remark for a learner. Use only the supplied saved marks, levels, teacher remarks and attendance. Explicitly ground encouragement in the supplied strongest and weakest learning areas. Do not invent achievements, attendance, behaviour, abilities, subjects, marks or progress; do not infer facts that are not supplied. If attendance is null, do not mention attendance. Keep it between 25 and 45 words and suitable for a Class Teacher. Output only the remark." },
+      { role: "user", content: JSON.stringify({ learner: report.learner.fullName, grade: report.grade?.name ?? null, term: report.term, assessmentType: report.assessmentType, overall: report.overall, attendance: report.attendance, strongestAreas, weakestAreas, performance }) },
     ],
     reasoning: { effort: "minimal" },
     maxTokens: 120,

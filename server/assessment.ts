@@ -54,7 +54,7 @@ async function actorAccess(userId: number): Promise<ActorAccess> {
   const profileRole = row?.profileRole ?? null;
   const roles = await assignedRoles(userId);
   return {
-    isAdmin: row?.userRole === "admin" || ["admin", "super_admin", "head_teacher", "deputy_head"].includes(profileRole ?? ""),
+    isAdmin: ["admin", "super_admin"].includes(row?.userRole ?? "") || ["admin", "super_admin", "head_teacher", "deputy_head"].includes(profileRole ?? ""),
     isMarklistReviewer: roles.some(role => ["admin", "super_admin", "head_teacher", "deputy_head", "exam_council"].includes(role)),
     canOverrideInactiveTerm: roles.some(role => ["admin", "super_admin", "deputy_head"].includes(role)),
     profileRole,

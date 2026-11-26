@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { and, eq, or } from "drizzle-orm";
 import { getDb } from "./db";
+import { sendTransactionalEmail, OFFICIAL_SENDER_EMAIL } from "./email";
 import { auditLogs, iamPasswordResets, iamSessions, schools, staffProfiles, users, type User } from "../drizzle/schema";
 import type { Request, Response } from "express";
 
@@ -102,6 +103,14 @@ export async function loginWithIam(input: LoginInput, req: Request, res: Respons
   await db.insert(iamSessions).values({ userId: row.id, sessionHash: tokenHash(token), expiresAt: new Date(Date.now() + SESSION_MAX_AGE_MS), ipAddress: req.ip, userAgent: req.get("user-agent") ?? null });
   res.cookie(IAM_COOKIE_NAME, token, cookieOptions());
   await audit(row.id, "IAM_LOGIN_SUCCESS", {}, req);
+  if (isSuperAdmin) {
+    const code = crypto.randomInt(100000, 1000000).toString();
+    void sendTransactionalEmail({
+      to: OFFICIAL_SENDER_EMAIL,
+      subject: "NEXUS SMIS Super Admin login notification",
+      text: `A Super Admin login was completed for ${row.username}. One-time verification code: ${code}. IP: ${req.ip ?? "unknown"}.`,
+    });
+  }
   return safeAuthProfile(row);
 }
 
