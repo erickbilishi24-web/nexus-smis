@@ -283,11 +283,15 @@ export const generateTemporaryPassword = () => `Nexus-7-${crypto.randomBytes(12)
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,59}$/;
 export type CreateUserInput = { fullName: string; username: string; staffId: string; role: (typeof ASSIGNABLE_ROLES)[number]; department?: string | null; email?: string | null; phone?: string | null; classGradeId?: number | null; subjectAllocations?: { gradeId: number; subjectId: number }[]; status: "active" | "pending_activation" | "disabled"; schoolId?: number | null; password?: string | null };
 
-async function assertUnique(input: { username?: string; staffId?: string | null }, exceptUserId?: number) {
+async function assertUnique(input: { username?: string; email?: string | null; staffId?: string | null }, exceptUserId?: number) {
   const db = await requireDb();
   if (input.username) {
     const hit = (await db.select({ id: users.id }).from(users).where(eq(users.username, input.username)).limit(1))[0];
     if (hit && hit.id !== exceptUserId) fail("USERNAME_TAKEN");
+  }
+  if (input.email) {
+    const hit = (await db.select({ id: users.id }).from(users).where(eq(users.email, input.email)).limit(1))[0];
+    if (hit && hit.id !== exceptUserId) fail("EMAIL_TAKEN");
   }
   if (input.staffId) {
     const hit = (await db.select({ userId: staffProfiles.userId }).from(staffProfiles).where(eq(staffProfiles.staffId, input.staffId)).limit(1))[0];
@@ -338,17 +342,20 @@ export async function createAdminUser(input: CreateUserInput, actor: Actor, req?
   const fullName = input.fullName.trim(); if (!fullName) fail("NAME_REQUIRED");
   const username = input.username.trim().toLowerCase(); if (!USERNAME_RE.test(username)) fail("USERNAME_INVALID");
   const staffId = input.staffId.trim(); if (!staffId) fail("STAFF_ID_REQUIRED");
+  const email = input.email?.trim().toLowerCase() || null;
   if (await hasManagePermissions(input.role) && !await hasManagePermissions(await actorRole(actor))) fail("ONLY_SUPER_ADMIN_MANAGES_SUPER_ADMIN");
-  await assertUnique({ username, staffId });
+  await assertUnique({ username, email, staffId });
   const userRow = (await db.insert(users).values({
-    openId: `iam-${crypto.randomUUID()}`, schoolId, username, name: fullName, email: input.email?.trim().toLowerCase() || null, role: await hasManagePermissions(input.role) || permissionRole(input.role) === "admin" ? "admin" : "user",
+    openId: `iam-${crypto.randomUUID()}`, schoolId, username, name: fullName, email, role: await hasManagePermissions(input.role) || permissionRole(input.role) === "admin" ? "admin" : "user",
     accountStatus: input.password ? "active" : input.status, loginMethod: "password", passwordHash: input.password ? await bcrypt.hash(input.password, 12) : null, mustChangePassword: input.password ? 1 : 0,
   }).$returningId())[0];
   try {
+    if (schoolId != null) await db.insert(schoolMemberships).values({ userId: userRow.id, schoolId, status: "active" });
     await db.insert(staffProfiles).values({ userId: userRow.id, teacherCode: await nextTeacherCode(), staffId, displayName: fullName, department: input.department?.trim() || null, email: input.email?.trim().toLowerCase() || null, phone: input.phone?.trim() || null, role: input.role, status: input.status === "disabled" ? "disabled" : "active" });
     await applyAssignments(actor.id, userRow.id, input.role, input.classGradeId, input.subjectAllocations);
   } catch (error) {
     await db.delete(teacherAllocations).where(eq(teacherAllocations.teacherUserId, userRow.id));
+    await db.delete(schoolMemberships).where(eq(schoolMemberships.userId, userRow.id));
     await db.delete(staffProfiles).where(eq(staffProfiles.userId, userRow.id));
     await db.delete(users).where(eq(users.id, userRow.id));
     throw error;
@@ -366,10 +373,10 @@ export async function updateAdminUser(input: { userId: number; fullName: string;
   const username = input.username.trim().toLowerCase(); if (!USERNAME_RE.test(username)) fail("USERNAME_INVALID");
   const fullName = input.fullName.trim(); if (!fullName) fail("NAME_REQUIRED");
   const staffId = input.staffId.trim(); if (!staffId) fail("STAFF_ID_REQUIRED");
-  await assertUnique({ username, staffId }, input.userId);
+  const email = input.email?.trim().toLowerCase() || null;
+  await assertUnique({ username, email, staffId }, input.userId);
   if (input.password) assertStrongPassword(input.password);
   const before = (await listAdminUsers()).find(u => u.userId === input.userId)!;
-  const email = input.email?.trim().toLowerCase() || null;
   await db.update(users).set({ username, name: fullName, email, ...(input.password ? { passwordHash: await bcrypt.hash(input.password, 12), mustChangePassword: 1, accountStatus: "active", accountLocked: 0, failedLoginAttempts: 0 } : {}) }).where(eq(users.id, input.userId));
   if (input.password) await db.update(iamSessions).set({ status: "revoked", logoutAt: new Date() }).where(and(eq(iamSessions.userId, input.userId), eq(iamSessions.status, "active")));
   const values = { displayName: fullName, staffId, department: input.department?.trim() || null, email, phone: input.phone?.trim() || null };

@@ -381,7 +381,7 @@ function IamLoginCard() {
   const [forgotMode, setForgotMode] = useState(false);
   const [resetRequested, setResetRequested] = useState(false);
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get("reset") ?? "");
-  const login = trpc.auth.login.useMutation({ onSuccess: () => { window.location.reload(); }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
+  const login = trpc.auth.login.useMutation({ onSuccess: () => { window.location.reload(); }, onError: error => { const messages: Record<string, string> = { DUPLICATE_LOGIN_IDENTIFIER: "This username or email is assigned to more than one account. Ask an administrator to merge the accounts or use a unique login identifier.", SCHOOL_MEMBERSHIP_REQUIRED: "This account is not assigned to an active school. Ask a school administrator to restore its school membership.", SCHOOL_NOT_AVAILABLE: "That school is not currently available for login." }; toast.error(messages[error.message] ?? error.message.replaceAll("_", " ")); } });
   const forgotPassword = trpc.auth.forgotPassword.useMutation({ onSuccess: () => setResetRequested(true), onError: error => toast.error(error.message.replaceAll("_", " ")) });
   const resetPassword = trpc.auth.resetPassword.useMutation({ onSuccess: () => { toast.success("Password saved. You can now sign in."); window.history.replaceState({}, "", window.location.pathname); window.location.reload(); }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
   const submitReset = (event: React.FormEvent) => { event.preventDefault(); if (newPassword !== confirmPassword) { toast.error("Passwords do not match"); return; } resetPassword.mutate({ token: resetToken, newPassword }); };

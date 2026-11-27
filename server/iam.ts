@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { and, eq, or } from "drizzle-orm";
 import { getDb } from "./db";
 import { sendTransactionalEmail, OFFICIAL_SENDER_EMAIL } from "./email";
-import { auditLogs, iamPasswordResets, iamSessions, schools, staffProfiles, users, type User } from "../drizzle/schema";
+import { auditLogs, iamPasswordResets, iamSessions, schoolMemberships, schools, staffProfiles, users, type User } from "../drizzle/schema";
 import type { Request, Response } from "express";
 
 export const IAM_COOKIE_NAME = "nexus_iam_session";
@@ -16,6 +16,7 @@ export function isIamSchoolUsable(isSuperAdmin: boolean, schoolStatus: string | 
 export function safeAuthProfile(user: User | null) {
   return user ? {
     id: user.id,
+    schoolId: user.schoolId,
     username: user.username,
     name: user.name,
     email: user.email,
@@ -54,14 +55,14 @@ export async function authenticateIamRequest(req: Request) {
   if (!token) return null;
   const db = await getDb();
   if (!db) return null;
-  const rows = await db.select({ session: iamSessions, user: users, school: schools, staffRole: staffProfiles.role }).from(iamSessions).innerJoin(users, eq(users.id, iamSessions.userId)).leftJoin(schools, eq(schools.id, users.schoolId)).leftJoin(staffProfiles, eq(staffProfiles.userId, users.id)).where(and(eq(iamSessions.sessionHash, tokenHash(token)), eq(iamSessions.status, "active"))).limit(1);
+  const rows = await db.select({ session: iamSessions, user: users, school: schools, membership: schoolMemberships, staffRole: staffProfiles.role }).from(iamSessions).innerJoin(users, eq(users.id, iamSessions.userId)).leftJoin(schools, eq(schools.id, users.schoolId)).leftJoin(schoolMemberships, and(eq(schoolMemberships.userId, users.id), eq(schoolMemberships.schoolId, users.schoolId), eq(schoolMemberships.status, "active"))).leftJoin(staffProfiles, eq(staffProfiles.userId, users.id)).where(and(eq(iamSessions.sessionHash, tokenHash(token)), eq(iamSessions.status, "active"))).limit(1);
   const row = rows[0];
   if (row && isIamSessionExpired(row.session.expiresAt)) {
     await db.update(iamSessions).set({ status: "expired", logoutAt: new Date() }).where(eq(iamSessions.id, row.session.id));
     return null;
   }
   const isSuperAdmin = row?.staffRole === "super_admin";
-  if (!row || row.user.accountStatus !== "active" || row.user.accountLocked || !isIamSchoolUsable(isSuperAdmin, row.school?.status)) {
+  if (!row || row.user.accountStatus !== "active" || row.user.accountLocked || (!isSuperAdmin && row.user.schoolId != null && !row.membership) || !isIamSchoolUsable(isSuperAdmin, row.school?.status)) {
     if (row) await db.update(iamSessions).set({ status: "revoked", logoutAt: new Date() }).where(eq(iamSessions.id, row.session.id));
     return null;
   }
@@ -72,7 +73,12 @@ export async function loginWithIam(input: LoginInput, req: Request, res: Respons
   const db = await getDb();
   if (!db) throw new Error("DATABASE_UNAVAILABLE");
   const identifier = input.identifier.trim().toLowerCase();
-  const row = (await db.select().from(users).where(or(eq(users.username, identifier), eq(users.email, identifier))).limit(1))[0];
+  const candidates = await db.select().from(users).where(or(eq(users.username, identifier), eq(users.email, identifier))).limit(3);
+  if (candidates.length > 1) {
+    await audit(null, "IAM_LOGIN_FAILED", { reason: "ambiguous_login_identifier" }, req);
+    throw new Error("DUPLICATE_LOGIN_IDENTIFIER");
+  }
+  const row = candidates[0];
   if (!row || !row.passwordHash) {
     await audit(null, "IAM_LOGIN_FAILED", { reason: "invalid_credentials" }, req);
     throw new Error("INVALID_CREDENTIALS");
@@ -83,11 +89,16 @@ export async function loginWithIam(input: LoginInput, req: Request, res: Respons
   if (row.accountLocked && !isSuperAdmin) throw new Error("ACCOUNT_LOCKED");
   const boundSchool = row.schoolId ? (await db.select({ id: schools.id, status: schools.status }).from(schools).where(eq(schools.id, row.schoolId)).limit(1))[0] : null;
   let requestedSchool = boundSchool;
+  const memberships = await db.select({ schoolId: schoolMemberships.schoolId }).from(schoolMemberships).where(and(eq(schoolMemberships.userId, row.id), eq(schoolMemberships.status, "active")));
+  const authorizedSchoolIds = new Set(memberships.map(membership => membership.schoolId));
+  if (row.schoolId != null) authorizedSchoolIds.add(row.schoolId); // Backward-compatible migration path for existing accounts.
   if (input.schoolCode) {
     const requestedCode = input.schoolCode.trim().toUpperCase();
     requestedSchool = (await db.select({ id: schools.id, status: schools.status }).from(schools).where(eq(schools.schoolCode, requestedCode)).limit(1))[0] ?? null;
     if (!requestedSchool || requestedSchool.status !== "active") throw new Error("SCHOOL_NOT_AVAILABLE");
-    if (!isSuperAdmin && row.schoolId !== requestedSchool.id) throw new Error("SCHOOL_MEMBERSHIP_REQUIRED");
+    if (!isSuperAdmin && !authorizedSchoolIds.has(requestedSchool.id)) throw new Error("SCHOOL_MEMBERSHIP_REQUIRED");
+  } else if (!isSuperAdmin && row.schoolId == null && authorizedSchoolIds.size === 0) {
+    throw new Error("SCHOOL_MEMBERSHIP_REQUIRED");
   }
   if (!isIamSchoolUsable(isSuperAdmin, requestedSchool?.status)) throw new Error("SCHOOL_NOT_AVAILABLE");
   const valid = await bcrypt.compare(input.password, row.passwordHash);
