@@ -16,8 +16,6 @@ const reportTheme = (name?: ReportCardStyle["colorTheme"]) => ({
   gold: { primary: "#805b16", accent: "#d99b3d", border: "#805b16", surface: "#fff8e6" },
   magenta: { primary: "#8d147d", accent: "#d000b9", border: "#242477", surface: "#fff0fb" },
 }[name ?? "emerald"] ?? { primary: "#1d6a57", accent: "#d99b3d", border: "#245447", surface: "#edf6ef" });
-const gradeLabels = ["Grade 7", "Grade 8", "Grade 9"];
-
 const levelLabel = (level: string | null, gradingScale?: GradingRow[]) => {
   if (!level) return "-";
   const configured = gradingScale?.find(row => row.code === level)?.label;
@@ -34,7 +32,7 @@ export function IntegratedReportCardView({ canReview = false }: { canReview?: bo
   const settings = trpc.smis.settings.get.useQuery();
   const commentAccess = trpc.smis.assessments.commentAccess.useQuery();
   const mayComment = canReview || commentAccess.data === true;
-  const learners = trpc.smis.reports.learners.useQuery();
+  const learners = trpc.smis.reports.learners.useQuery({ schoolScope: settings.data?.schoolName }, { enabled: Boolean(settings.data?.schoolName) });
   const catalog = trpc.smis.people.catalog.useQuery();
   const [learnerId, setLearnerId] = useState<number | null>(null);
   const [gradeId, setGradeId] = useState<number | null>(null);
@@ -172,7 +170,7 @@ export function IntegratedReportCardView({ canReview = false }: { canReview?: bo
   return <div className="page-enter space-y-5">
     <header className="flex flex-col gap-4 border-b border-[#dfdbd1] pb-5"><div><p className="eyebrow">Reports · learner assessment output</p><h1 className="mt-1 font-editorial text-3xl text-[#193d32]">Learner assessment report card</h1><p className="mt-2 text-sm text-[#69796f]">Select a Grade and learner to view the print-ready report-card template.</p></div></header>
     <section className="grid gap-3 rounded-xl border border-[#e7e2d7] bg-[#fffefa] p-4 sm:grid-cols-2 lg:grid-cols-5">
-      <label className="text-xs font-bold text-[#53675d]">Grade<select value={gradeId ?? ""} onChange={event => setGradeId(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-white px-3 py-2.5 text-sm"><option value="" disabled>Select Grade</option>{gradeLabels.map((label, index) => { const grade = catalog.data?.grades.find((row: GradeOption) => row.name.replace(/\s+/g, " ").trim() === label); return <option key={label} value={grade?.id ?? `grade-${index + 7}`} disabled={!grade}>{label}{grade?.stream ? ` ${grade.stream}` : ""}</option>; })}</select></label>
+      <label className="text-xs font-bold text-[#53675d]">Grade<select value={gradeId ?? ""} onChange={event => setGradeId(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-white px-3 py-2.5 text-sm"><option value="" disabled>Select Grade</option>{(catalog.data?.grades ?? []).filter((grade: GradeOption) => /^Grade (7|8|9)$/.test(grade.name.trim())).map((grade: GradeOption) => <option key={grade.id} value={grade.id}>{grade.name}{grade.stream ? ` ${grade.stream}` : ""}</option>)}</select></label>
       <label className="text-xs font-bold text-[#53675d]">Learner<select value={learnerId ?? ""} onChange={event => { const id = Number(event.target.value); setLearnerId(id); setSelectedLearnerIds([id]); setGeneratedReports([]); }} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-white px-3 py-2.5 text-sm"><option value="" disabled>Select learner</option>{gradeLearners.map(row => <option key={row.id} value={row.id}>{row.admissionNumber} · {row.fullName}</option>)}</select></label>
       <label className="text-xs font-bold text-[#53675d]">Academic year<input type="number" min="2000" max="2100" value={academicYear} onChange={event => setAcademicYear(Number(event.target.value))} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-white px-3 py-2.5 text-sm" /></label>
       <label className="text-xs font-bold text-[#53675d]">Term<select value={term} onChange={event => setTerm(event.target.value)} className="mt-2 w-full rounded-lg border border-[#d8ded7] bg-white px-3 py-2.5 text-sm"><option value="Term 1">Term 1</option><option value="Term 2">Term 2</option><option value="Term 3">Term 3</option></select></label>

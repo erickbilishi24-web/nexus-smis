@@ -552,7 +552,7 @@ export const appRouter = router({
       reverseRollover: adminProcedure.input(z.object({ runId: z.number().int().positive() })).mutation(({ input, ctx }) => reverseRollover(input.runId, currentUserId(ctx.user))),
     }),
     reports: router({
-      learners: permissionProcedure("reports.view").query(({ ctx }) => listReportLearners(currentUserId(ctx.user))),
+      learners: permissionProcedure("reports.view").input(z.object({ schoolScope: z.string().max(200).optional() }).optional()).query(({ ctx }) => listReportLearners(currentUserId(ctx.user))),
       reportCard: permissionProcedure("reports.view").input(z.object({ learnerId: z.number().int().positive(), academicYear: z.number().int().min(2000).max(2100), term: z.string().min(1).max(40), assessmentType: z.enum(["mid_term", "end_term"]) })).query(({ input, ctx }) => getAssessmentReportCard(input, currentUserId(ctx.user))),
       commentBank: protectedProcedure.input(z.object({ category: z.enum(["BE", "AE", "ME", "EE"]), role: z.enum(["class_teacher", "principal"]).optional() })).query(({ input, ctx }) => listReportComments({ ...input, userId: currentUserId(ctx.user) })),
       commentBankAdmin: permissionProcedure("settings.edit").query(({ ctx }) => listCommentBankAdmin(currentUserId(ctx.user))),
