@@ -491,3 +491,34 @@ body { background-color: var(--nexus-surface); }
   .timetable-print-target .timetable-grid-scroll { overflow: visible !important; height: auto !important; max-height: none !important; min-height: 0 !important; }
   .timetable-print-target .timetable-landscape-grid { min-width: 0 !important; width: 100% !important; }
 }
+
+
+/* Shared, layout-preserving document export targets. Keep this block last so it wins over legacy visibility rules. */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  .report-card-print, .report-card-print * { visibility: visible !important; }
+  .report-card-print {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .report-card-print:last-child { break-after: auto; page-break-after: auto; }
+  .reports-workspace, .reports-workspace * { visibility: visible !important; }
+  .reports-workspace {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .reports-workspace > header button,
+  .reports-workspace .print\:hidden { display: none !important; }
+  .reports-workspace section { break-inside: avoid; }
+  img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

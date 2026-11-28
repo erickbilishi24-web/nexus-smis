@@ -9,6 +9,8 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
+const arcadeAssetCache = new Map<string, Promise<{ contentType: string; body: Buffer }>>();
+
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
     const server = net.createServer();
@@ -43,16 +45,30 @@ async function startServer() {
     try {
       const requestedPath = String((req.params as Record<string, string>)["0"] || "");
       const upstreamUrl = `https://princejs.com/${requestedPath}`;
-      const upstream = await fetch(upstreamUrl);
-      if (!upstream.ok) {
-        res.status(upstream.status).send("Arcade asset unavailable");
-        return;
+      let cached = arcadeAssetCache.get(requestedPath);
+      if (!cached) {
+        cached = (async () => {
+          const upstream = await fetch(upstreamUrl);
+          if (!upstream.ok) throw new Error(`Arcade upstream ${upstream.status}`);
+          return {
+            contentType: upstream.headers.get("content-type") || "application/octet-stream",
+            body: Buffer.from(await upstream.arrayBuffer()),
+          };
+        })();
+        arcadeAssetCache.set(requestedPath, cached);
       }
-      const contentType = upstream.headers.get("content-type") || "application/octet-stream";
+      let asset: { contentType: string; body: Buffer };
+      try {
+        asset = await cached;
+      } catch (error) {
+        arcadeAssetCache.delete(requestedPath);
+        throw error;
+      }
+      const contentType = asset.contentType;
       res.setHeader("Content-Type", contentType);
-      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
       if (contentType.includes("text/html")) {
-        let html = await upstream.text();
+        let html = asset.body.toString("utf8");
         const bridge = `<script>
           (() => {
             const codes = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Shift: 16, Enter: 13, Space: 32, Escape: 27 };
@@ -73,7 +89,7 @@ async function startServer() {
         html = html.replace("</head>", `${bridge}</head>`);
         res.send(html);
       } else {
-        res.send(Buffer.from(await upstream.arrayBuffer()));
+        res.send(asset.body);
       }
     } catch {
       res.status(502).send("Arcade relay unavailable");
