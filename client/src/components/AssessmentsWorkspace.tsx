@@ -168,6 +168,11 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
 
   const markRows = entry.data?.learners ?? [];
   const missing = markRows.filter(row => (draftScores[row.learnerId] ?? (row.score == null ? "" : String(row.score))).trim() === "").length;
+  const pendingMarks = markRows.filter(row => {
+    const draft = (draftScores[row.learnerId] ?? (row.score == null ? "" : String(row.score))).trim();
+    const saved = row.score == null ? "" : String(row.score);
+    return draft !== saved;
+  }).length;
   const isEditable = entry.data?.assessment.status === "draft" || entry.data?.assessment.status === "returned" || entry.data?.assessment.status === "submitted" && canReview;
   const entryIsInactive = Boolean(entry.data && activeTerm.data && (entry.data.assessment.academicYear !== activeTerm.data.academicYear || entry.data.assessment.term !== activeTerm.data.term));
 
@@ -448,12 +453,13 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
           <div><b>{entry.data.assessment.title}</b><span className="ml-2 rounded-full bg-white/75 px-2 py-1 text-xs font-bold capitalize">{entry.data.assessment.status}</span><p className="mt-1 text-xs">{assessmentLabel(assessmentType)} · {entry.data.assessment.term} {entry.data.assessment.academicYear} · {entry.data.learners.length - missing}/{entry.data.learners.length} marks entered · {missing} missing</p></div>
           <div className="flex flex-wrap gap-2">
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d8ded7] bg-white/70 px-2 py-1.5"><span className="px-1 text-[.68rem] font-bold uppercase tracking-[.08em] text-[#53675d]">Bulk upload this subject</span><button type="button" onClick={downloadMarklistTemplate} className="quiet-button bg-white"><Download size={15} />Download template</button><label className={`action-button cursor-pointer ${markImporting ? "opacity-60" : ""}`}><Upload size={15} />{markImporting ? "Reading…" : "Upload typed marks"}<input type="file" accept=".xlsx,.xls,.csv" className="hidden" disabled={markImporting || !isEditable} onChange={event => { const file = event.target.files?.[0]; if (file) void importMarklist(file); event.currentTarget.value = ""; }} /></label></div>
-            <button type="button" disabled={!isEditable || saveRows.isPending} onClick={() => { try { persistRows(); } catch (error) { toast.error(toUserError(error)); } }} className="action-button"><Save size={15} />Save marks</button>
+            <button type="button" disabled={!isEditable || saveRows.isPending || pendingMarks === 0} onClick={() => { try { persistRows(); } catch (error) { toast.error(toUserError(error)); } }} className="action-button bg-[#1d6a57] text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50" title={pendingMarks ? `Save all ${pendingMarks} changed learner marks` : "Enter marks before saving"}><Save size={15} />{saveRows.isPending ? "Saving marks…" : pendingMarks ? `Save marks (${pendingMarks})` : "Save marks"}</button>
             {(entry.data.assessment.status === "draft" || entry.data.assessment.status === "returned") && <button type="button" disabled={missing > 0 || submit.isPending} onClick={() => submit.mutate({ assessmentId: entry.data!.assessment.id })} className="action-button disabled:opacity-50"><Send size={15} />{entry.data.assessment.status === "returned" ? "Resubmit for verification" : "Submit for verification"}</button>}
             {mayReview && entry.data.assessment.status === "submitted" && <button type="button" onClick={() => finalize.mutate({ assessmentId: entry.data!.assessment.id, status: "approved" })} className="action-button"><ShieldCheck size={15} />Approve</button>}
             {mayReview && entry.data.assessment.status === "approved" && <button type="button" onClick={() => finalize.mutate({ assessmentId: entry.data!.assessment.id, status: "locked" })} className="action-button">Lock assessment</button>}
           </div>
         </section>
+        <p className={`text-xs font-semibold ${pendingMarks ? "text-[#8c651e]" : "text-[#1d6a57]"}`}>{pendingMarks ? `${pendingMarks} learner mark${pendingMarks === 1 ? "" : "s"} entered or changed — click Save marks to save them all at once.` : "All entered marks are saved."}</p>
         <div className="overflow-x-auto rounded-xl border border-[#e7e2d7] bg-[#fffefa]"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-[#edf2ed] text-[.67rem] uppercase tracking-wider text-[#53675d]"><tr><th className="p-3">Admission No.</th><th className="p-3">Learner</th><th className="p-3">Mark / 100</th><th className="p-3">Status</th><th className="p-3">Performance</th></tr></thead><tbody>{entry.data.learners.map(row => {
           const raw = draftScores[row.learnerId] ?? (row.score == null ? "" : String(row.score));
           const score = raw.trim() === "" ? null : Number(raw);
