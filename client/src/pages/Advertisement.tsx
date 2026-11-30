@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { ArrowRight, CheckCircle2, Copy, Download, ExternalLink, Mail, MessageCircle, PlayCircle, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 
-const videoSrc = "/manus-storage/NEXUS_SMIS_ADVERTISEMENT_FINAL_CORRECTED_V9_f8f54cbb.mp4";
-const posterSrc = "/manus-storage/NEXUS_SMIS_ADVERTISEMENT_POSTER_1b6de013.jpg";
+const videoSrc = "/manus-storage/7ad6dc60-eca0-11f1-81aa-7da2015b226b_bf59d537.mp4";
+const posterSrc = "/manus-storage/nexus-dashboard-ad-poster_803a74d4.jpg";
 const logoSrc = "/manus-storage/NEXUS-official-logo_e914a58f.png";
 const shareMessage = "Watch the NEXUS SMIS story — one platform for every school operation.";
 const shareUrl = typeof window === "undefined" ? "/advertise" : `${window.location.origin}/advertise`;
