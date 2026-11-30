@@ -51,6 +51,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
   const [selectedScopeKey, setSelectedScopeKey] = useState("");
   const [assessmentId, setAssessmentId] = useState<number | null>(null);
   const [draftScores, setDraftScores] = useState<Record<number, string>>({});
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [sortKey, setSortKey] = useState<MarklistSortKey>("name");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
@@ -88,6 +89,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
   });
   const saveRows = trpc.smis.assessments.saveRows.useMutation({
     onSuccess: async result => {
+      setLastSavedAt(new Date());
       toast.success("Marks synchronized successfully", { description: `${result.rowsUpdated} learner rows saved and available to marklists and report cards.` });
       await Promise.all([utils.smis.assessments.entries.invalidate(), utils.smis.assessments.classMarklist.invalidate()]);
     },
@@ -165,6 +167,9 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
     if (!entry.data) return;
     setDraftScores(Object.fromEntries(entry.data.learners.map(row => [row.learnerId, row.score == null ? "" : String(row.score)])));
   }, [entry.data]);
+  useEffect(() => {
+    setLastSavedAt(null);
+  }, [assessmentId]);
 
   const markRows = entry.data?.learners ?? [];
   const missing = markRows.filter(row => (draftScores[row.learnerId] ?? (row.score == null ? "" : String(row.score))).trim() === "").length;
@@ -453,7 +458,7 @@ export function AssessmentsWorkspace({ canReview = false }: { canReview?: boolea
           <div><b>{entry.data.assessment.title}</b><span className="ml-2 rounded-full bg-white/75 px-2 py-1 text-xs font-bold capitalize">{entry.data.assessment.status}</span><p className="mt-1 text-xs">{assessmentLabel(assessmentType)} · {entry.data.assessment.term} {entry.data.assessment.academicYear} · {entry.data.learners.length - missing}/{entry.data.learners.length} marks entered · {missing} missing</p></div>
           <div className="flex flex-wrap gap-2">
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#d8ded7] bg-white/70 px-2 py-1.5"><span className="px-1 text-[.68rem] font-bold uppercase tracking-[.08em] text-[#53675d]">Bulk upload this subject</span><button type="button" onClick={downloadMarklistTemplate} className="quiet-button bg-white"><Download size={15} />Download template</button><label className={`action-button cursor-pointer ${markImporting ? "opacity-60" : ""}`}><Upload size={15} />{markImporting ? "Reading…" : "Upload typed marks"}<input type="file" accept=".xlsx,.xls,.csv" className="hidden" disabled={markImporting || !isEditable} onChange={event => { const file = event.target.files?.[0]; if (file) void importMarklist(file); event.currentTarget.value = ""; }} /></label></div>
-            <button type="button" disabled={!isEditable || saveRows.isPending || pendingMarks === 0} onClick={() => { try { persistRows(); } catch (error) { toast.error(toUserError(error)); } }} className="action-button bg-[#1d6a57] text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50" title={pendingMarks ? `Save all ${pendingMarks} changed learner marks` : "Enter marks before saving"}><Save size={15} />{saveRows.isPending ? "Saving marks…" : pendingMarks ? `Save marks (${pendingMarks})` : "Save marks"}</button>
+            <div className="flex flex-wrap items-center gap-2"><button type="button" disabled={!isEditable || saveRows.isPending || pendingMarks === 0} onClick={() => { try { persistRows(); } catch (error) { toast.error(toUserError(error)); } }} className="action-button bg-[#1d6a57] text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50" title={pendingMarks ? `Save all ${pendingMarks} changed learner marks` : "Enter marks before saving"}><Save size={15} />{saveRows.isPending ? "Saving marks…" : pendingMarks ? `Save marks (${pendingMarks})` : "Save marks"}</button><span className="text-[.68rem] font-semibold text-[#53675d]" aria-live="polite">Last saved at: {lastSavedAt ? lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</span></div>
             {(entry.data.assessment.status === "draft" || entry.data.assessment.status === "returned") && <button type="button" disabled={missing > 0 || submit.isPending} onClick={() => submit.mutate({ assessmentId: entry.data!.assessment.id })} className="action-button disabled:opacity-50"><Send size={15} />{entry.data.assessment.status === "returned" ? "Resubmit for verification" : "Submit for verification"}</button>}
             {mayReview && entry.data.assessment.status === "submitted" && <button type="button" onClick={() => finalize.mutate({ assessmentId: entry.data!.assessment.id, status: "approved" })} className="action-button"><ShieldCheck size={15} />Approve</button>}
             {mayReview && entry.data.assessment.status === "approved" && <button type="button" onClick={() => finalize.mutate({ assessmentId: entry.data!.assessment.id, status: "locked" })} className="action-button">Lock assessment</button>}
