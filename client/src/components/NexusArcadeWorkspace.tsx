@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
-  Download,
   ExternalLink,
   Gamepad2,
   Lightbulb,
@@ -13,8 +12,6 @@ import {
   X,
 } from "lucide-react";
 
-const GAME_BUNDLE =
-  "/manus-storage/prince-of-persia-nexus-arcade-v4_5161fa17.jsdos";
 const BROWSER_GAME_URL = "/arcade-prince/";
 const GAME_HINTS = [
   {
@@ -185,13 +182,6 @@ export default function NexusArcadeWorkspace() {
                     ? "Reload game"
                     : "Play now"}
               </button>
-              <a
-                href={GAME_BUNDLE}
-                download
-                className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/20"
-              >
-                <Download size={17} /> Download DOS bundle
-              </a>
               <button
                 type="button"
                 onClick={() => setHintsOpen(open => !open)}
@@ -201,18 +191,6 @@ export default function NexusArcadeWorkspace() {
               >
                 <Lightbulb size={17} /> Hints
               </button>
-            </div>
-          </div>
-          <div className="grid max-w-xs gap-3 text-sm text-[#d7eee1] sm:grid-cols-2 lg:grid-cols-1">
-            <div className="rounded-xl border border-white/15 bg-black/10 p-3">
-              <p className="font-bold text-white">
-                {loaded ? "Browser game ready" : "HTML5 player"}
-              </p>
-              <p className="mt-1 text-xs">Runs inside this NEXUS screen</p>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-black/10 p-3">
-              <p className="font-bold text-white">Classic Prince of Persia</p>
-              <p className="mt-1 text-xs">Keyboard controls supported</p>
             </div>
           </div>
         </div>
