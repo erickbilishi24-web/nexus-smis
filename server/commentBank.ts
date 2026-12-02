@@ -121,6 +121,36 @@ export async function generateAcademicRemark(input: { learnerId: number; academi
   return { classTeacherRemark, principalRemark };
 }
 
+
+export async function regenerateAcademicRemark(input: { learnerId: number; academicYear: number; term: string; assessmentType: "mid_term" | "end_term"; remarkType: "class_teacher" | "principal"; userId: number }) {
+  const allowed = await can(input.userId, "user", "assessments.edit");
+  if (!allowed) throw new Error("REPORT_COMMENT_FORBIDDEN");
+  const report = await getAssessmentReportCard(input, input.userId);
+  const performance = report.marksheet.map(row => ({ subject: row.subject.name, mark: row.score, level: row.cbcLevel, teacherRemark: row.teacherRemark })).filter(row => row.mark !== null || row.teacherRemark);
+  const scored = performance.filter(row => typeof row.mark === "number").sort((a, b) => (b.mark as number) - (a.mark as number));
+  if (!scored.length) throw new Error("AI_REMARK_REQUIRES_SAVED_MARKS");
+  const strongestAreas = scored.slice(0, 3).map(row => `${row.subject} (${row.level ?? "saved result"})`);
+  const weakestAreas = scored.slice(-3).reverse().map(row => `${row.subject} (${row.level ?? "area for improvement"})`);
+  const roleLabel = input.remarkType === "class_teacher" ? "class-teacher" : "principal";
+  const response = await invokeLLM({
+    model: "gpt-5-mini",
+    messages: [
+      { role: "system", content: `Write one different, brief, warm, professional Kenyan CBC ${roleLabel} report-card remark for this learner. Use only the supplied saved performance levels, teacher remarks, overall level, strongest areas and improvement areas. Do not mention percentage marks, scores, rankings or invented achievements, attendance, behaviour, abilities, subjects or progress. Keep it to 18–32 words. Focus on strengths and one practical next step. Return JSON only with exactly one string field named remark.` },
+      { role: "user", content: JSON.stringify({ learner: report.learner.fullName, grade: report.grade?.name ?? null, term: report.term, assessmentType: report.assessmentType, overall: report.overall, strongestAreas, weakestAreas, performance: performance.map(row => ({ subject: row.subject, level: row.level, teacherRemark: row.teacherRemark })) }) },
+    ],
+    reasoning: { effort: "minimal" },
+    maxTokens: 100,
+    response_format: { type: "json_object" },
+  });
+  const content = response.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) throw new Error("AI_REMARK_EMPTY");
+  let parsed: { remark?: unknown };
+  try { parsed = JSON.parse(content); } catch { throw new Error("AI_REMARK_INVALID"); }
+  const remark = typeof parsed.remark === "string" ? parsed.remark.trim() : "";
+  if (!remark) throw new Error("AI_REMARK_INVALID");
+  return { remarkType: input.remarkType, remark };
+}
+
 export async function generateAcademicRemarks(input: { learnerIds: number[]; academicYear: number; term: string; assessmentType: "mid_term" | "end_term"; userId: number }) {
   if (input.learnerIds.length < 1 || input.learnerIds.length > 50) throw new Error("AI_REMARK_BATCH_LIMIT");
   const results: Array<{ learnerId: number; classTeacherRemark: string; principalRemark: string }> = [];
