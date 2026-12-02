@@ -11,6 +11,7 @@ import { adminResetIamPassword, changeIamPassword, loginWithIam, logoutIam, requ
 import { listFeedback, submitFeedback } from "./feedback";
 import { allocateBoardingBed, checkoutBoarder, createBoardingUnit, getHealthProfile, listBoardingRecords, listHealthRecords, recordBoardingAttendance, recordBoardingMeal, recordHealthEvent, returnBoarder, saveBoardingProfile, saveHealthProfile } from "./healthBoarding";
 import { createLeaveOutPass, listLeaveOutPasses, transitionLeaveOutPass, verifyLeaveOutPass } from "./leaveout";
+import { generateImage } from "./_core/imageGeneration";
 import { createCommentBankEntry, deleteCommentBankEntry, generateAcademicRemark, generateAcademicRemarks, regenerateAcademicRemark, listCommentBankAdmin, listReportComments, updateCommentBankEntry } from "./commentBank";
 import { clockIn, clockOut, getClockingSetup, listTeacherAttendance, saveSchoolLocation } from "./clocking";
 import { listMessageGrades, listMessageRecipients, listNexusMessages, previewMessageRecipients, queueNexusMessage } from "./messages";
@@ -570,6 +571,7 @@ export const appRouter = router({
     }),
     ai: router({
       ask: permissionProcedure("ai.access").input(z.object({ question: z.string().min(1).max(500) })).query(({ input, ctx }) => aiFacts(input.question, ctx.user.id, ctx.user.role)),
+      generateImage: permissionProcedure("ai.access").input(z.object({ prompt: z.string().trim().min(3).max(4000) })).mutation(async ({ input }) => generateImage({ prompt: input.prompt, quality: "medium" })),
       transactions: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiTransactions(ctx.user.id)),
       documents: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiDocuments(ctx.user.id)),
       saveDocument: permissionProcedure("ai.access").input(z.object({ documentType: z.string().trim().min(1).max(80), title: z.string().trim().min(1).max(255), grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120), term: z.string().trim().min(1).max(40), topic: z.string().trim().min(1).max(255), body: z.string().min(1).max(50000) })).mutation(({ input, ctx }) => createNexusAiDocument(input, ctx.user.id)),
