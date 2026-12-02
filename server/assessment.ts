@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { academicTerms, academicYears, assessments, attendances, auditLogs, grades, learners, marks, notifications, reportCards, schoolSettings, staffProfiles, subjects, teacherAllocations, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { assertScore, actorSchoolId, cbcLevel, getSettings, writeAudit } from "./smis";
+import { assertScore, actorSchoolId, cbcLevel, getFinanceOverview, getSettings, writeAudit } from "./smis";
 import { assignedRoles } from "./access";
 
 export type AssessmentType = "mid_term" | "end_term";
@@ -757,7 +757,7 @@ export async function getSubjectGradeDistributionReport(input: { academicYear: n
   return { schoolName: school?.schoolName ?? "School", logoPath: school?.logoPath ?? null, grade: gradeRow, academicYear: input.academicYear, term: input.term, assessmentType: input.assessmentType, examName: input.assessmentType === "mid_term" ? "MIDTERM" : "ENDTERM", candidates: roster.length, rows, overall, streamTeacherSummary: [{ stream: gradeRow.stream ?? "", teachers: Array.from(new Set(allocationRows.map(row => row.staff?.displayName ?? `User ${row.allocation.teacherUserId}`))), entry: roster.length, avgMarks: rows.length ? rows.reduce((sum, row) => sum + (row.avgMarks ?? 0), 0) / rows.filter(row => row.avgMarks != null).length || null : null, avgPoints: rows.length ? rows.reduce((sum, row) => sum + (row.avgPoints ?? 0), 0) / rows.filter(row => row.avgPoints != null).length || null : null }] };
 }
 
-export async function getAssessmentReportCard(input: { learnerId: number; academicYear: number; term: string; assessmentType: AssessmentType }, userId: number) {
+export async function getAssessmentReportCard(input: { learnerId: number; academicYear: number; term: string; assessmentType: AssessmentType; includeFees?: boolean }, userId: number) {
   const db = await requireDb();
   const schoolId = await actorSchoolId(userId);
   const learnerRow = (await db.select({ learner: learners, grade: grades }).from(learners)
@@ -849,6 +849,9 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
   const levels = marksheet.map(row => row.cbcLevel).filter((level): level is NonNullable<typeof level> => level !== null);
   const overall = levels.length ? (levels.filter(level => level.startsWith("EE")).length >= Math.ceil(levels.length / 2) ? "EE" : levels.filter(level => level.startsWith("ME")).length >= Math.ceil(levels.length / 2) ? "ME" : levels.filter(level => level.startsWith("BE")).length >= Math.ceil(levels.length / 2) ? "BE" : "AE") : null;
   const settings = await getSettings(schoolId);
+  // Reuse the Finance module calculation and the authenticated school scope.
+  // No fee data is queried when the report-card option is unchecked.
+  const finance = input.includeFees ? await getFinanceOverview(input.learnerId, userId) : null;
   return {
     learner: learnerRow.learner,
     grade: learnerRow.grade,
@@ -863,5 +866,6 @@ export async function getAssessmentReportCard(input: { learnerId: number; academ
     attendance: { openingDays: attendanceRows.length, present, absent },
     classTeacher,
     report,
+    finance: finance?.balances[0] ?? null,
   };
 }
