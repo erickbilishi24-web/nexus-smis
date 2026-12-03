@@ -28,6 +28,13 @@ export const parentCategory = (level?: string | null): CommentCategory | null =>
   return prefix === "BE" || prefix === "AE" || prefix === "ME" || prefix === "EE" ? prefix : null;
 };
 
+function validateGeneratedRemark(text: string, field: string) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const sentences = text.split(/[.!?]+/).map(part => part.trim()).filter(Boolean);
+  if (!text || words.length > 28 || sentences.length > 2) throw new Error(`AI_REMARK_${field}_TOO_LONG`);
+  return text;
+}
+
 async function seedCommentBank(db: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
   const existing = await db.select({ id: commentBank.id }).from(commentBank).limit(1);
   if (existing.length) return;
@@ -104,7 +111,7 @@ export async function generateAcademicRemark(input: { learnerId: number; academi
   const response = await invokeLLM({
     model: "gpt-5-mini",
     messages: [
-      { role: "system", content: "Generate two brief, warm, professional Kenyan CBC report-card remarks for one learner. Use only the supplied saved performance levels, teacher remarks, overall level, strongest areas and improvement areas. Do not mention percentage marks, scores, rankings or invented achievements, attendance, behaviour, abilities, subjects or progress. Keep each remark to 18–32 words. The class-teacher remark should focus on learning strengths and one practical area for improvement. The principal remark should give concise overall encouragement and next-step guidance. Return JSON only with exactly these string fields: classTeacherRemark and principalRemark." },
+      { role: "system", content: "Generate two distinct, brief, warm, professional Kenyan CBC report-card remarks for one learner. Use only the supplied saved performance levels, teacher remarks, overall level, strongest areas and improvement areas. Do not mention percentage marks, scores, rankings or invented facts. Write each remark as one short sentence where possible, never more than two sentences or 28 words. The class-teacher remark must focus on academic performance, learning strengths and one practical improvement step. The principal remark must be clearly different and focus only on concise general life guidance, character, responsibility, effort or good habits; do not repeat the class-teacher wording or list academic subjects. Return JSON only with exactly these string fields: classTeacherRemark and principalRemark." },
       { role: "user", content: JSON.stringify(context) },
     ],
     reasoning: { effort: "minimal" },
@@ -118,7 +125,8 @@ export async function generateAcademicRemark(input: { learnerId: number; academi
   const classTeacherRemark = typeof parsed.classTeacherRemark === "string" ? parsed.classTeacherRemark.trim() : "";
   const principalRemark = typeof parsed.principalRemark === "string" ? parsed.principalRemark.trim() : "";
   if (!classTeacherRemark || !principalRemark) throw new Error("AI_REMARK_INVALID");
-  return { classTeacherRemark, principalRemark };
+  if (classTeacherRemark.toLowerCase() === principalRemark.toLowerCase()) throw new Error("AI_REMARKS_NOT_DISTINCT");
+  return { classTeacherRemark: validateGeneratedRemark(classTeacherRemark, "CLASS_TEACHER"), principalRemark: validateGeneratedRemark(principalRemark, "PRINCIPAL") };
 }
 
 
@@ -135,7 +143,7 @@ export async function regenerateAcademicRemark(input: { learnerId: number; acade
   const response = await invokeLLM({
     model: "gpt-5-mini",
     messages: [
-      { role: "system", content: `Write one different, brief, warm, professional Kenyan CBC ${roleLabel} report-card remark for this learner. Use only the supplied saved performance levels, teacher remarks, overall level, strongest areas and improvement areas. Do not mention percentage marks, scores, rankings or invented achievements, attendance, behaviour, abilities, subjects or progress. Keep it to 18–32 words. Focus on strengths and one practical next step. Return JSON only with exactly one string field named remark.` },
+      { role: "system", content: input.remarkType === "class_teacher" ? "Write one short, warm, professional Kenyan CBC class-teacher report-card remark. Focus on academic performance, learning strengths and one practical improvement step. Use only the supplied saved performance information. Do not mention percentages, scores, rankings or invented facts. Prefer one sentence; never exceed two sentences or 28 words. Return JSON only with exactly one string field named remark." : "Write one short, warm, professional Kenyan CBC principal report-card remark. Give general life guidance about character, responsibility, effort, confidence or good habits, not academic subject analysis. Make it clearly different from a class-teacher performance comment. Use only the supplied context, prefer one sentence, and never exceed two sentences or 28 words. Return JSON only with exactly one string field named remark." },
       { role: "user", content: JSON.stringify({ learner: report.learner.fullName, grade: report.grade?.name ?? null, term: report.term, assessmentType: report.assessmentType, overall: report.overall, strongestAreas, weakestAreas, performance: performance.map(row => ({ subject: row.subject, level: row.level, teacherRemark: row.teacherRemark })) }) },
     ],
     reasoning: { effort: "minimal" },
@@ -148,7 +156,7 @@ export async function regenerateAcademicRemark(input: { learnerId: number; acade
   try { parsed = JSON.parse(content); } catch { throw new Error("AI_REMARK_INVALID"); }
   const remark = typeof parsed.remark === "string" ? parsed.remark.trim() : "";
   if (!remark) throw new Error("AI_REMARK_INVALID");
-  return { remarkType: input.remarkType, remark };
+  return { remarkType: input.remarkType, remark: validateGeneratedRemark(remark, input.remarkType === "class_teacher" ? "CLASS_TEACHER" : "PRINCIPAL") };
 }
 
 export async function generateAcademicRemarks(input: { learnerIds: number[]; academicYear: number; term: string; assessmentType: "mid_term" | "end_term"; userId: number }) {
