@@ -1146,3 +1146,23 @@ export const transportCosts = mysqlTable("transport_costs", {
   createdByUserId: int("createdByUserId").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => ({ ledgerRefUnique: uniqueIndex("transport_cost_ledger_ref_unique").on(table.ledgerExpenditureId), requestUnique: uniqueIndex("transport_cost_request_unique").on(table.schoolId, table.idempotencyKey) }));
+
+export const curriculumCache = mysqlTable("curriculum_cache", {
+  id: int("id").autoincrement().primaryKey(),
+  schoolId: int("schoolId").notNull(),
+  uploadedByUserId: int("uploadedByUserId").notNull(),
+  archiveFileName: varchar("archiveFileName", { length: 255 }).notNull(),
+  archiveStorageKey: varchar("archiveStorageKey", { length: 500 }).notNull(),
+  archiveStorageUrl: varchar("archiveStorageUrl", { length: 700 }).notNull(),
+  archiveSha256: varchar("archiveSha256", { length: 64 }).notNull(),
+  relativePath: varchar("relativePath", { length: 500 }).notNull(),
+  grade: varchar("grade", { length: 80 }),
+  learningArea: varchar("learningArea", { length: 140 }),
+  sourceDocument: varchar("sourceDocument", { length: 255 }).notNull(),
+  sourceUrl: varchar("sourceUrl", { length: 500 }).notNull(),
+  readerUrl: varchar("readerUrl", { length: 500 }).notNull(),
+  version: varchar("version", { length: 180 }).notNull(),
+  section: varchar("section", { length: 255 }).notNull(),
+  contentText: longtext("contentText").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => ({ curriculumCacheScope: index("curriculum_cache_scope_idx").on(table.schoolId, table.grade, table.learningArea), curriculumCacheHash: index("curriculum_cache_hash_idx").on(table.schoolId, table.archiveSha256) }));
