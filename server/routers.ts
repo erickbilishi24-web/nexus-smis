@@ -18,6 +18,7 @@ import { listMessageGrades, listMessageRecipients, listNexusMessages, previewMes
 import { getCurriculumSetup, saveCurriculumSelections, saveEnabledSchoolLevels } from "./curriculum";
 import { listNexusAiTransactions } from "./ai-payments";
 import { createNexusAiDocument, listNexusAiDocuments } from "./ai-documents";
+import { lookupKicdCurriculum } from "./kicd-curriculum";
 import { getPayrollWorkspace, getMyPayrollSlips, savePayrollRules, savePayrollCompensation, createPayrollAdjustment, reviewPayrollAdjustment, createPayrollLoan, reviewPayrollLoan, recordPayrollExport, createPayrollDraft, transitionPayrollRun } from "./payroll";
 import { getTransportWorkspace, getTransportLearnerOptions, setTransportEnabled, saveTransportVehicle, setTransportVehicleStatus, listTransportVehicleHistory, saveTransportRoute, assignLearnerTransport, setLearnerTransportStatus, billTransportPeriod, recordTransportPayment, saveTransportAttendance, recordTransportTrip, recordTransportCost, recordTransportIncident, resolveTransportIncident } from "./transport";
 import { deletePaymentMethod, deleteSubscriptionPlan, extendSchoolTrial, getSubscriptionSummary, listPaymentMethods, listPlatformPaymentMethods, listPlatformPayments, listSchoolSubscriptions, listSubscriptionPlans, savePaymentMethod, saveSubscriptionPlan, setSubscriptionPlanStatus, submitSubscriptionPayment, verifySubscriptionPayment } from "./platform";
@@ -574,6 +575,7 @@ export const appRouter = router({
       generateImage: permissionProcedure("ai.access").input(z.object({ prompt: z.string().trim().min(3).max(4000) })).mutation(async ({ input }) => generateImage({ prompt: input.prompt, quality: "medium" })),
       transactions: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiTransactions(ctx.user.id)),
       documents: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiDocuments(ctx.user.id)),
+      curriculumLookup: permissionProcedure("ai.access").input(z.object({ grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120) })).mutation(({ input }) => lookupKicdCurriculum(input.grade, input.subject)),
       saveDocument: permissionProcedure("ai.access").input(z.object({ documentType: z.string().trim().min(1).max(80), title: z.string().trim().min(1).max(255), grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120), term: z.string().trim().min(1).max(40), topic: z.string().trim().min(1).max(255), body: z.string().min(1).max(50000) })).mutation(({ input, ctx }) => createNexusAiDocument(input, ctx.user.id)),
     }),
   }),
