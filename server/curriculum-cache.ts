@@ -36,6 +36,7 @@ export type CurriculumLookup = {
 type Source = Omit<CurriculumLookup, "status" | "grade" | "subject" | "cacheKey" | "message" | "content"> & { grade: string; subject: string };
 const SOURCES: Source[] = [
   { grade: "Grade 7", subject: "CRE", sourceDocument: "Grade 7 Christian Religious Education Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: "https://drive.google.com/file/d/1Vx6Y8lWUiSpWO-MBO58nEOtPlFDM7JA3/preview", version: "KICD online reader · current listing", section: "Grade 7 / Christian Religious Education" },
+  { grade: "Grade 7", subject: "Mathematics", sourceDocument: "Grade 7 Mathematics Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: KICD_JUNIOR, version: "KICD junior-school curriculum listing · authorised source required", section: "Grade 7 / Mathematics" },
   { grade: "Grade 8", subject: "English", sourceDocument: "Grade 8 English Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: "https://drive.google.com/file/d/1WmQXD4FTiFrInrCQMu1w-cjmPPaLEvw5/preview", version: "KICD online reader · current listing", section: "Grade 8 / English" },
   { grade: "Grade 9", subject: "Mathematics", sourceDocument: "Grade 9 Mathematics Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: "https://drive.google.com/file/d/1HgntYl8nS1zydy8k00KrjEt_zJiMqISL/preview", version: "KICD online reader · current listing", section: "Grade 9 / Mathematics" },
 ];
@@ -185,8 +186,8 @@ export async function lookupKicdCurriculum(grade: string, subject: string, userI
     if (drive) return drive;
     const db = await getDb();
     if (db) {
-      const candidates = await db.select().from(curriculumCache).where(and(eq(curriculumCache.schoolId, schoolId), eq(curriculumCache.grade, selected.grade))).orderBy(desc(curriculumCache.createdAt)).limit(100);
-      const rows = candidates.filter(row => normalizeSubject(row.learningArea ?? "") === normalizeSubject(selected.subject)).slice(0, 10);
+      const candidates = await db.select().from(curriculumCache).where(eq(curriculumCache.schoolId, schoolId)).orderBy(desc(curriculumCache.createdAt)).limit(500);
+      const rows = candidates.filter(row => normalizeGrade(row.grade ?? "") === normalizeGrade(selected.grade) && normalizeSubject(row.learningArea ?? "") === normalizeSubject(selected.subject)).slice(0, 10);
       if (rows.length) {
         return { status: "verified", ...selected, sourceDocument: rows[0].sourceDocument, sourceUrl: rows[0].sourceUrl, readerUrl: rows[0].readerUrl, version: rows[0].version, section: rows[0].section, cacheKey, content: rows.map(row => row.contentText).join("\n\n"), message: `Verified from ${rows[0].archiveFileName}; indexed content is school-scoped and retained with its curriculum archive.` };
       }
