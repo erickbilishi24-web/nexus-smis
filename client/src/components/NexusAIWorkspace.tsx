@@ -146,27 +146,32 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
   const buildDraft = async () => {
     const validationError = validateRequirements();
     if (validationError) return toast.error(validationError);
-    const lookup = await curriculumLookup.mutateAsync({ grade, subject, query: topic.trim() || undefined });
-    setCurriculumSource(lookup);
-    if (lookup.status !== "verified") {
-      reset();
+    try {
+      const lookup = await curriculumLookup.mutateAsync({ grade, subject, query: topic.trim() || undefined });
       setCurriculumSource(lookup);
-      return toast.error("Verified KICD curriculum is required before generation");
+      if (lookup.status !== "verified") {
+        reset();
+        setCurriculumSource(lookup);
+        return;
+      }
+      setSaved(false);
+      if (kind === "Scheme of Work") {
+        const rows = makeSchemeRows(lookup.content ?? ""); setSchemeRows(rows); setLessonRows([]);
+        setDraft(JSON.stringify({ format: "KICD-reference-table", source: KICD_CURRICULUM_URL, halfTermWeek, lessonsPerWeek, header: header(), columns: ["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"], rows }, null, 2));
+      } else if (kind === "Lesson Plan") {
+        const rows = makeLessonRows(); setLessonRows(rows); setSchemeRows([]);
+        setDraft(`${header()}\n\nCBC LESSON PLAN\n\n${rows.map(([label, value]) => `${label.toUpperCase()}\n${value}`).join("\n\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nSource note: The excerpt above is from the authorised curriculum upload. Confirm the selected outcome and actual classroom evidence before use.`);
+      } else {
+        setSchemeRows([]); setLessonRows([]);
+        const focus = clean(topic);
+        const body = `${header()}\n\n${kind.toUpperCase()}\nTopic: ${focus}\n\n${Array.from({ length: Math.min(Number(questionCount) || 5, 20) }, (_, i) => `${i + 1}. Use the verified curriculum source excerpt below to set a question or task for ${focus}. (2 marks)`).join("\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nTeacher marking guidance\nAward credit only for responses aligned with the approved curriculum design and the intended learning outcome.\n\nSource note: This draft includes indexed authorised source text; review it before use.`;
+        setDraft(body);
+      }
+      toast.success("Verified KICD-grounded document prepared");
+    } catch {
+      reset();
+      setCurriculumSource({ sourceDocument: "Curriculum check unavailable", readerUrl: KICD_CURRICULUM_URL, version: "", message: "NEXUS could not complete the curriculum check. Open the official KICD curriculum designs, then retry or ask a Super Admin to upload the matching authorised design.", status: "upload_required" });
     }
-    setSaved(false);
-    if (kind === "Scheme of Work") {
-      const rows = makeSchemeRows(lookup.content ?? ""); setSchemeRows(rows); setLessonRows([]);
-      setDraft(JSON.stringify({ format: "KICD-reference-table", source: KICD_CURRICULUM_URL, halfTermWeek, lessonsPerWeek, header: header(), columns: ["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"], rows }, null, 2));
-    } else if (kind === "Lesson Plan") {
-      const rows = makeLessonRows(); setLessonRows(rows); setSchemeRows([]);
-      setDraft(`${header()}\n\nCBC LESSON PLAN\n\n${rows.map(([label, value]) => `${label.toUpperCase()}\n${value}`).join("\n\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nSource note: The excerpt above is from the authorised curriculum upload. Confirm the selected outcome and actual classroom evidence before use.`);
-    } else {
-      setSchemeRows([]); setLessonRows([]);
-      const focus = clean(topic);
-      const body = `${header()}\n\n${kind.toUpperCase()}\nTopic: ${focus}\n\n${Array.from({ length: Math.min(Number(questionCount) || 5, 20) }, (_, i) => `${i + 1}. Use the verified curriculum source excerpt below to set a question or task for ${focus}. (2 marks)`).join("\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nTeacher marking guidance\nAward credit only for responses aligned with the approved curriculum design and the intended learning outcome.\n\nSource note: This draft includes indexed authorised source text; review it before use.`;
-      setDraft(body);
-    }
-    toast.success("Verified KICD-grounded document prepared");
   };
   const save = () => {
     if (!draft) return toast.error("Generate a draft first");
