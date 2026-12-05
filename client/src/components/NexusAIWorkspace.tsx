@@ -170,7 +170,7 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
       toast.success("Verified KICD-grounded document prepared");
     } catch {
       reset();
-      setCurriculumSource({ sourceDocument: "Curriculum check unavailable", readerUrl: KICD_CURRICULUM_URL, version: "", message: "NEXUS could not complete the curriculum check. Open the official KICD curriculum designs, then retry or ask a Super Admin to upload the matching authorised design.", status: "upload_required" });
+      setCurriculumSource({ sourceDocument: "Automatic KICD check unavailable", readerUrl: KICD_CURRICULUM_URL, version: "", message: "NEXUS could not complete its automatic KICD curriculum check. Retry generation or ask a Super Admin to upload the matching authorised design; NEXUS will not invent curriculum content.", status: "upload_required" });
     }
   };
   const save = () => {

@@ -70,7 +70,45 @@ const sourceFor = (grade: string, subject: string) => SOURCES.find(item => norma
 const cacheKeyFor = (grade: string, subject: string) => `kicd:${normalizeGrade(grade)}:${normalizeSubject(subject)}`;
 
 function decodeXml(value: string) {
-  return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  return value.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">\\").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+}
+
+async function fetchOfficialReader(source: Source): Promise<string | null> {
+  const urls = Array.from(new Set([source.readerUrl, source.sourceUrl])).filter(url => url.startsWith("https://"));
+  for (const url of urls) {
+    const dir = await mkdtemp(`${tmpdir()}/nexus-kicd-`);
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(12000), headers: { Accept: "application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/html,text/plain" } });
+      if (!response.ok) continue;
+      const buffer = Buffer.from(await response.arrayBuffer());
+      const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+      let content = "";
+      if (contentType.includes("pdf") || buffer.subarray(0, 4).toString() === "%PDF") {
+        const filePath = `${dir}/curriculum.pdf`;
+        await writeFile(filePath, buffer);
+        const { stdout } = await execFileAsync("pdftotext", ["-layout", filePath, "-"], { maxBuffer: MAX_TEXT_BYTES });
+        content = String(stdout).replace(/\s+/g, " ").trim();
+      } else if (contentType.includes("wordprocessingml") || buffer.subarray(0, 2).toString() === "PK") {
+        const filePath = `${dir}/curriculum.docx`;
+        await writeFile(filePath, buffer);
+        const { stdout: xml } = await execFileAsync("unzip", ["-p", filePath, "word/document.xml"], { maxBuffer: MAX_TEXT_BYTES, encoding: "utf8" });
+        content = decodeXml(String(xml));
+      } else {
+        content = decodeXml(buffer.toString("utf8"));
+      }
+      const normalized = content.toLowerCase();
+      const subjectToken = normalizeSubject(source.subject).replace(/[^a-z0-9]/g, "");
+      const subjectWords = canonicalLearningAreaFor(source.subject).toLowerCase().split(/\s+/).filter(word => word.length > 3);
+      const hasSubject = normalized.includes(subjectToken) || subjectWords.some(word => normalized.includes(word));
+      const hasCurriculumSignal = /curriculum|strand|sub-strand|learning outcome|lesson learning outcome|competency/i.test(content);
+      if (content.length >= 800 && hasSubject && hasCurriculumSignal) return content.slice(0, MAX_TEXT_BYTES);
+    } catch {
+      // Official-reader retrieval is best effort; an unavailable reader must not bypass verification.
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+  return null;
 }
 
 async function extractEntry(zipPath: string, entry: string): Promise<string> {
@@ -204,5 +242,11 @@ export async function lookupKicdCurriculum(grade: string, subject: string, userI
       }
     }
   }
-  return { status: "upload_required", ...selected, cacheKey, content: null, message: "The official KICD reader is identified, but its document text is not available for permitted server extraction. Upload the authorised curriculum design ZIP to verify this document before generation." };
+  if (userId) {
+    const officialContent = await fetchOfficialReader(selected);
+    if (officialContent) {
+      return { status: "verified", ...selected, cacheKey, content: officialContent, message: `Verified by automatically reading the official KICD curriculum design for ${selected.grade} ${selected.subject}.` };
+    }
+  }
+  return { status: "upload_required", ...selected, cacheKey, content: null, message: "NEXUS automatically checked the official KICD curriculum reader, but no usable curriculum text was available. Generation remains safely paused until the authorised curriculum design is available; Upload the authorised curriculum design ZIP through the Super Admin library if automatic reading is unavailable." };
 }
