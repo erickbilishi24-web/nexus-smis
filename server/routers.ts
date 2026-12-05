@@ -17,6 +17,7 @@ import { clockIn, clockOut, getClockingSetup, listTeacherAttendance, saveSchoolL
 import { listMessageGrades, listMessageRecipients, listNexusMessages, previewMessageRecipients, queueNexusMessage } from "./messages";
 import { getCurriculumSetup, saveCurriculumSelections, saveEnabledSchoolLevels } from "./curriculum";
 import { listNexusAiTransactions } from "./ai-payments";
+import { buildDriveRouter } from "./drive/router";
 import { createNexusAiDocument, listNexusAiDocuments } from "./ai-documents";
 import { listCurriculumCache, lookupKicdCurriculum, uploadCurriculumArchive } from "./curriculum-cache";
 import { getPayrollWorkspace, getMyPayrollSlips, savePayrollRules, savePayrollCompensation, createPayrollAdjustment, reviewPayrollAdjustment, createPayrollLoan, reviewPayrollLoan, recordPayrollExport, createPayrollDraft, transitionPayrollRun } from "./payroll";
@@ -571,11 +572,12 @@ export const appRouter = router({
       list: adminProcedure.query(() => listAuditLogs()),
     }),
     ai: router({
+      drive: buildDriveRouter(permissionProcedure("ai.access")),
       ask: permissionProcedure("ai.access").input(z.object({ question: z.string().min(1).max(500) })).query(({ input, ctx }) => aiFacts(input.question, ctx.user.id, ctx.user.role)),
       generateImage: permissionProcedure("ai.access").input(z.object({ prompt: z.string().trim().min(3).max(4000) })).mutation(async ({ input }) => generateImage({ prompt: input.prompt, quality: "medium" })),
       transactions: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiTransactions(ctx.user.id)),
       documents: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiDocuments(ctx.user.id)),
-      curriculumLookup: permissionProcedure("ai.access").input(z.object({ grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120) })).mutation(({ input, ctx }) => lookupKicdCurriculum(input.grade, input.subject, currentUserId(ctx.user))),
+      curriculumLookup: permissionProcedure("ai.access").input(z.object({ grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120), query: z.string().trim().max(200).optional() })).mutation(({ input, ctx }) => lookupKicdCurriculum(input.grade, input.subject, currentUserId(ctx.user), input.query)),
       curriculumUpload: superProcedure.input(z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(120), base64: z.string().min(100).max(170_000_000) })).mutation(({ input, ctx }) => uploadCurriculumArchive(input, currentUserId(ctx.user))),
       curriculumCache: permissionProcedure("ai.access").query(({ ctx }) => listCurriculumCache(currentUserId(ctx.user))),
       saveDocument: permissionProcedure("ai.access").input(z.object({ documentType: z.string().trim().min(1).max(80), title: z.string().trim().min(1).max(255), grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120), term: z.string().trim().min(1).max(40), topic: z.string().trim().min(1).max(255), body: z.string().min(1).max(50000) })).mutation(({ input, ctx }) => createNexusAiDocument(input, ctx.user.id)),

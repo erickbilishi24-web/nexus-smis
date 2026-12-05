@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { lookupKicdCurriculum } from "./kicd-curriculum";
+import { driveLearningAreaFor } from "./curriculum-cache";
 
 describe("KICD curriculum source registry", () => {
+  it("maps Teaching Documents aliases to Drive canonical learning areas", () => {
+    expect(driveLearningAreaFor("CRE")).toBe("Christian Religious Education");
+    expect(driveLearningAreaFor(" Agriculture and Nutrition ")).toBe("Agriculture and Nutrition");
+  });
+
   it.each([
     ["Grade 7", "CRE", "kicd:7:cre", "Grade 7 Christian Religious Education Curriculum Design"],
     ["Grade 8", "English", "kicd:8:english", "Grade 8 English Curriculum Design"],

@@ -8,6 +8,8 @@ import { getDb } from "./db";
 import { actorSchoolId, writeAudit } from "./smis";
 import { curriculumCache } from "../drizzle/schema";
 import { storagePutForSchool } from "./storage";
+import { DriveError } from "./drive/errors";
+import { getDriveService, missingDriveSettings } from "./drive/runtime";
 
 const execFileAsync = promisify(execFile);
 const MAX_ARCHIVE_BYTES = 120 * 1024 * 1024;
@@ -138,11 +140,49 @@ export async function listCurriculumCache(userId: number) {
   return db.select({ id: curriculumCache.id, archiveFileName: curriculumCache.archiveFileName, relativePath: curriculumCache.relativePath, grade: curriculumCache.grade, learningArea: curriculumCache.learningArea, sourceDocument: curriculumCache.sourceDocument, version: curriculumCache.version, archiveStorageUrl: curriculumCache.archiveStorageUrl, createdAt: curriculumCache.createdAt }).from(curriculumCache).where(eq(curriculumCache.schoolId, schoolId)).orderBy(desc(curriculumCache.createdAt)).limit(500);
 }
 
-export async function lookupKicdCurriculum(grade: string, subject: string, userId?: number): Promise<CurriculumLookup> {
+export const driveLearningAreaFor = (subject: string) => subject.trim().toLowerCase() === "cre" ? "Christian Religious Education" : subject.trim();
+
+async function lookupDriveCurriculum(grade: string, subject: string, query: string | undefined, userId: number, schoolId: number): Promise<CurriculumLookup | null> {
+  if (missingDriveSettings().length) return null;
+  try {
+    const result = await getDriveService().retrieve({ userId, schoolId }, { grade, learningArea: driveLearningAreaFor(subject), query });
+    if (!result.found || !result.documents.length) return null;
+    let passages = result.passages;
+    if (!passages.length) {
+      const first = result.documents[0];
+      const readable = await getDriveService().readDocument({ userId, schoolId }, first.id, 1);
+      passages = readable.pages.map(page => ({ documentId: first.id, documentName: readable.name, page: page.number, locator: page.locator, content: page.content }));
+    }
+    const content = passages.map(page => `[${page.documentName} · ${page.locator}]\n${page.content}`).join("\n\n").slice(0, MAX_TEXT_BYTES);
+    if (!content.trim()) return null;
+    const first = result.documents[0];
+    return {
+      status: "verified",
+      grade,
+      subject,
+      sourceDocument: first.name,
+      sourceUrl: first.webViewLink ?? KICD_INDEX,
+      readerUrl: first.webViewLink ?? KICD_INDEX,
+      version: `Google Drive indexed revision ${first.revisionId}`,
+      section: `${grade} / ${subject} · school-scoped Google Drive`,
+      cacheKey: `drive:${normalizeGrade(grade)}:${normalizeSubject(subject)}`,
+      message: `Verified from the school-scoped Google Drive document ${first.name}. ${result.message}`.trim(),
+      content,
+    };
+  } catch (error) {
+    // Drive is optional. A disconnected, expired, or temporarily unavailable account must not interrupt the authorised-cache workflow.
+    if (!(error instanceof DriveError)) console.warn("[Teaching Documents] Google Drive lookup unavailable; using authorised curriculum cache.", error);
+    return null;
+  }
+}
+
+export async function lookupKicdCurriculum(grade: string, subject: string, userId?: number, query?: string): Promise<CurriculumLookup> {
   const selected = sourceFor(grade, subject) ?? { grade, subject, sourceDocument: "Matching KICD curriculum design", sourceUrl: KICD_INDEX, readerUrl: KICD_JUNIOR, version: "Not resolved", section: `${grade} / ${subject}` };
   const cacheKey = cacheKeyFor(selected.grade, selected.subject);
   if (userId) {
     const schoolId = await actorSchoolId(userId);
+    const drive = await lookupDriveCurriculum(selected.grade, selected.subject, query?.trim() || undefined, userId, schoolId);
+    if (drive) return drive;
     const db = await getDb();
     if (db) {
       const candidates = await db.select().from(curriculumCache).where(and(eq(curriculumCache.schoolId, schoolId), eq(curriculumCache.grade, selected.grade))).orderBy(desc(curriculumCache.createdAt)).limit(100);

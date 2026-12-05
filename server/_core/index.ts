@@ -7,6 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { registerDriveRoutes } from "../drive/routes";
 import { serveStatic, setupVite } from "./vite";
 
 const arcadeAssetCache = new Map<string, Promise<{ contentType: string; body: Buffer }>>();
@@ -38,6 +39,7 @@ async function startServer() {
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  registerDriveRoutes(app);
   // Proxy the public PrinceJS build into the app's origin so the arcade touch
   // controls can send keyboard events into the game iframe. Cross-origin
   // postMessage calls alone are ignored by PrinceJS because it has no listener.

@@ -5,6 +5,7 @@ import {
   decimal,
   int,
   longtext,
+  mediumtext,
   index,
   mysqlEnum,
   mysqlTable,
@@ -1166,3 +1167,73 @@ export const curriculumCache = mysqlTable("curriculum_cache", {
   contentText: longtext("contentText").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => ({ curriculumCacheScope: index("curriculum_cache_scope_idx").on(table.schoolId, table.grade, table.learningArea), curriculumCacheHash: index("curriculum_cache_hash_idx").on(table.schoolId, table.archiveSha256) }));
+
+
+// NEXUS AI Google Drive library. Every row is scoped to the school and user who connected the account.
+export const nexusDriveConnections = mysqlTable("nexus_drive_connections", {
+  id: int("id").autoincrement().primaryKey(),
+  schoolId: int("schoolId").notNull(),
+  userId: int("userId").notNull(),
+  googleEmail: varchar("googleEmail", { length: 320 }).notNull(),
+  sealedRefreshToken: text("sealedRefreshToken").notNull(),
+  status: mysqlEnum("status", ["active", "reconnect_required"]).notNull().default("active"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().onUpdateNow(),
+}, table => ({ ownerUnique: uniqueIndex("drive_connection_owner_unique").on(table.schoolId, table.userId) }));
+
+export const nexusDriveSources = mysqlTable("nexus_drive_sources", {
+  id: int("id").autoincrement().primaryKey(),
+  connectionId: int("connectionId").notNull(),
+  schoolId: int("schoolId").notNull(),
+  userId: int("userId").notNull(),
+  driveFileId: varchar("driveFileId", { length: 128 }).notNull(),
+  name: varchar("name", { length: 500 }).notNull(),
+  kind: mysqlEnum("kind", ["folder", "file"]).notNull(),
+  sharedWithSchool: boolean("sharedWithSchool").notNull().default(false),
+  lastSyncedAt: timestamp("lastSyncedAt"),
+}, table => ({ sourceUnique: uniqueIndex("drive_source_unique").on(table.connectionId, table.driveFileId) }));
+
+export const nexusDriveDocuments = mysqlTable("nexus_drive_documents", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceId: int("sourceId").notNull(),
+  schoolId: int("schoolId").notNull(),
+  ownerUserId: int("ownerUserId").notNull(),
+  driveFileId: varchar("driveFileId", { length: 128 }).notNull(),
+  name: varchar("name", { length: 500 }).notNull(),
+  folderPath: text("folderPath").notNull(),
+  mimeType: varchar("mimeType", { length: 160 }).notNull(),
+  webViewLink: varchar("webViewLink", { length: 700 }),
+  driveModifiedAt: varchar("driveModifiedAt", { length: 40 }),
+  fingerprint: varchar("fingerprint", { length: 96 }),
+  status: mysqlEnum("status", ["pending", "indexed", "no_text", "failed", "unsupported"]).notNull().default("pending"),
+  statusDetail: varchar("statusDetail", { length: 500 }),
+  grade: varchar("grade", { length: 20 }),
+  learningArea: varchar("learningArea", { length: 80 }),
+  manualClassification: boolean("manualClassification").notNull().default(false),
+  currentRevisionId: int("currentRevisionId"),
+  pageCount: int("pageCount").notNull().default(0),
+  removed: boolean("removed").notNull().default(false),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().notNull().onUpdateNow(),
+}, table => ({
+  documentUnique: uniqueIndex("drive_document_unique").on(table.sourceId, table.driveFileId),
+  schoolIndex: index("drive_document_school_index").on(table.schoolId, table.ownerUserId),
+}));
+
+export const nexusDriveRevisions = mysqlTable("nexus_drive_revisions", {
+  id: int("id").autoincrement().primaryKey(),
+  documentId: int("documentId").notNull(),
+  fingerprint: varchar("fingerprint", { length: 96 }).notNull(),
+  name: varchar("name", { length: 500 }).notNull(),
+  driveModifiedAt: varchar("driveModifiedAt", { length: 40 }),
+  pageCount: int("pageCount").notNull(),
+  indexedAt: timestamp("indexedAt").defaultNow().notNull(),
+}, table => ({ revisionUnique: uniqueIndex("drive_revision_unique").on(table.documentId, table.fingerprint) }));
+
+export const nexusDrivePages = mysqlTable("nexus_drive_pages", {
+  id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+  revisionId: int("revisionId").notNull(),
+  pageNumber: int("pageNumber").notNull(),
+  locator: varchar("locator", { length: 160 }).notNull(),
+  content: mediumtext("content").notNull(),
+}, table => ({ pageUnique: uniqueIndex("drive_page_unique").on(table.revisionId, table.pageNumber) }));
