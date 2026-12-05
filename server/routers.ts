@@ -576,7 +576,7 @@ export const appRouter = router({
       transactions: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiTransactions(ctx.user.id)),
       documents: permissionProcedure("ai.access").query(({ ctx }) => listNexusAiDocuments(ctx.user.id)),
       curriculumLookup: permissionProcedure("ai.access").input(z.object({ grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120) })).mutation(({ input, ctx }) => lookupKicdCurriculum(input.grade, input.subject, currentUserId(ctx.user))),
-      curriculumUpload: permissionProcedure("settings.edit").input(z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(120), base64: z.string().min(100).max(170_000_000) })).mutation(({ input, ctx }) => uploadCurriculumArchive(input, currentUserId(ctx.user))),
+      curriculumUpload: superProcedure.input(z.object({ fileName: z.string().trim().min(1).max(255), mimeType: z.string().max(120), base64: z.string().min(100).max(170_000_000) })).mutation(({ input, ctx }) => uploadCurriculumArchive(input, currentUserId(ctx.user))),
       curriculumCache: permissionProcedure("ai.access").query(({ ctx }) => listCurriculumCache(currentUserId(ctx.user))),
       saveDocument: permissionProcedure("ai.access").input(z.object({ documentType: z.string().trim().min(1).max(80), title: z.string().trim().min(1).max(255), grade: z.string().trim().min(1).max(80), subject: z.string().trim().min(1).max(120), term: z.string().trim().min(1).max(40), topic: z.string().trim().min(1).max(255), body: z.string().min(1).max(50000) })).mutation(({ input, ctx }) => createNexusAiDocument(input, ctx.user.id)),
     }),
