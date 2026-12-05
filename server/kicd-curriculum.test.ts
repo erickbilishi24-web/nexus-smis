@@ -4,8 +4,16 @@ import { driveLearningAreaFor } from "./curriculum-cache";
 
 describe("KICD curriculum source registry", () => {
   it("maps Teaching Documents aliases to Drive canonical learning areas", () => {
-    expect(driveLearningAreaFor("CRE")).toBe("Christian Religious Education");
-    expect(driveLearningAreaFor(" Agriculture and Nutrition ")).toBe("Agriculture and Nutrition");
+    const aliases: Array<[string, string]> = [
+      ["CRE", "Christian Religious Education"],
+      ["IRE", "Islamic Religious Education"],
+      ["HRE", "Hindu Religious Education"],
+      ["Maths", "Mathematics"],
+      ["PE", "Physical Education"],
+      [" Agriculture and Nutrition ", "Agriculture and Nutrition"],
+      ["Integrated Science", "Integrated Science"],
+    ];
+    for (const [alias, canonical] of aliases) expect(driveLearningAreaFor(alias)).toBe(canonical);
   });
 
   it.each([

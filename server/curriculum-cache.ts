@@ -10,6 +10,7 @@ import { curriculumCache } from "../drizzle/schema";
 import { storagePutForSchool } from "./storage";
 import { DriveError } from "./drive/errors";
 import { getDriveService, missingDriveSettings } from "./drive/runtime";
+import { classify, LEARNING_AREAS } from "./drive/classify";
 
 const execFileAsync = promisify(execFile);
 const MAX_ARCHIVE_BYTES = 120 * 1024 * 1024;
@@ -41,11 +42,22 @@ const SOURCES: Source[] = [
   { grade: "Grade 9", subject: "Mathematics", sourceDocument: "Grade 9 Mathematics Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: "https://drive.google.com/file/d/1HgntYl8nS1zydy8k00KrjEt_zJiMqISL/preview", version: "KICD online reader · current listing", section: "Grade 9 / Mathematics" },
 ];
 
-const normalizeSubject = (value: string) => {
+const areaKey = (value: string) => value.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]/g, "");
+const canonicalLearningAreaFor = (value: string) => {
   const lower = value.toLowerCase().trim();
-  if (/^(cre|christian religious education|christian religious)$/.test(lower)) return "cre";
-  if (/^agriculture and nutrition$/.test(lower)) return "agriculture";
-  return lower.replace(/[^a-z0-9]/g, "");
+  if (/^(cre|christian religious education|christian religious)$/.test(lower)) return "Christian Religious Education";
+  if (/^(ire|islamic religious education|islamic religious)$/.test(lower)) return "Islamic Religious Education";
+  if (/^(hre|hindu religious education|hindu religious)$/.test(lower)) return "Hindu Religious Education";
+  if (/^(agriculture|agriculture nutrition|agriculture and nutrition)$/.test(lower)) return "Agriculture and Nutrition";
+  if (/^(math|maths|mathematics|mathematical activities)$/.test(lower)) return "Mathematics";
+  if (/^(pe|physical education|physical health|physical and health education)$/.test(lower)) return "Physical Education";
+  return LEARNING_AREAS.find(area => areaKey(area) === areaKey(value)) ?? value.trim();
+};
+const normalizeSubject = (value: string) => {
+  const canonical = canonicalLearningAreaFor(value);
+  if (canonical === "Christian Religious Education") return "cre";
+  if (canonical === "Agriculture and Nutrition") return "agriculture";
+  return areaKey(canonical);
 };
 const normalizeGrade = (value: string) => {
   const lower = value.toLowerCase().replace(/\s+/g, "");
@@ -91,9 +103,8 @@ function inferGradeAndSubject(entry: string) {
   const normalized = entry.replace(/[_-]+/g, " ");
   const gradeMatch = normalized.match(/(?:grade|gr)\s*(pp\s*[12]|[1-9]|1[0-2])/i);
   const grade = gradeMatch ? gradeMatch[1].replace(/\s+/g, " ").toUpperCase().replace(/^([0-9])$/, "Grade $1") : "";
-  const known = ["Christian Religious Education", "CRE", "English", "Mathematics", "Kiswahili", "Integrated Science", "Social Studies", "Agriculture", "Pre-Technical Studies", "Creative Arts and Sports", "Business Studies", "Biology", "Chemistry", "Physics"];
-  const subject = known.find(item => item.length <= 3 ? new RegExp(`\\b${item.toLowerCase()}\\b`).test(normalized.toLowerCase()) : normalized.toLowerCase().includes(item.toLowerCase())) ?? "";
-  return { grade, subject };
+  const classified = classify(entry, "", "");
+  return { grade: classified.grade ?? grade, subject: classified.learningArea ?? "" };
 }
 
 export async function uploadCurriculumArchive(input: { fileName: string; mimeType: string; base64: string }, userId: number) {
@@ -141,7 +152,7 @@ export async function listCurriculumCache(userId: number) {
   return db.select({ id: curriculumCache.id, archiveFileName: curriculumCache.archiveFileName, relativePath: curriculumCache.relativePath, grade: curriculumCache.grade, learningArea: curriculumCache.learningArea, sourceDocument: curriculumCache.sourceDocument, version: curriculumCache.version, archiveStorageUrl: curriculumCache.archiveStorageUrl, createdAt: curriculumCache.createdAt }).from(curriculumCache).where(eq(curriculumCache.schoolId, schoolId)).orderBy(desc(curriculumCache.createdAt)).limit(500);
 }
 
-export const driveLearningAreaFor = (subject: string) => subject.trim().toLowerCase() === "cre" ? "Christian Religious Education" : subject.trim();
+export const driveLearningAreaFor = (subject: string) => canonicalLearningAreaFor(subject);
 
 async function lookupDriveCurriculum(grade: string, subject: string, query: string | undefined, userId: number, schoolId: number): Promise<CurriculumLookup | null> {
   if (missingDriveSettings().length) return null;
