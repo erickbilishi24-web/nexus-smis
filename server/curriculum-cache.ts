@@ -10,6 +10,7 @@ import { curriculumCache } from "../drizzle/schema";
 import { storagePutForSchool } from "./storage";
 import { DriveError } from "./drive/errors";
 import { getDriveService, missingDriveSettings } from "./drive/runtime";
+import { validateCurriculumText } from "../shared/curriculum-source";
 
 const execFileAsync = promisify(execFile);
 const MAX_ARCHIVE_BYTES = 120 * 1024 * 1024;
@@ -116,9 +117,12 @@ export async function uploadCurriculumArchive(input: { fileName: string; mimeTyp
     if (existing.length) return { ok: true, alreadyImported: true, archiveFileName: existing[0].archiveFileName, archiveStorageKey: existing[0].archiveStorageKey, archiveStorageUrl: existing[0].archiveStorageUrl, imported: [] };
     const uploaded = await storagePutForSchool(schoolId, `curriculum/${input.fileName}`, buffer, "application/zip");
     const imported: Array<{ fileName: string; grade: string; subject: string; characters: number }> = [];
+    const skipped: Array<{ fileName: string; reason: string }> = [];
     for (const entry of entries) {
       const content = (await extractEntry(zipPath, entry)).slice(0, MAX_TEXT_BYTES);
       if (!content) continue;
+      const check = validateCurriculumText(content);
+      if (!check.ok) { skipped.push({ fileName: entry, reason: check.message }); continue; }
       const inferred = inferGradeAndSubject(entry);
       const official = sourceFor(inferred.grade, inferred.subject);
       await db.insert(curriculumCache).values({
@@ -127,9 +131,9 @@ export async function uploadCurriculumArchive(input: { fileName: string; mimeTyp
       });
       imported.push({ fileName: entry, grade: inferred.grade, subject: inferred.subject, characters: content.length });
     }
-    if (!imported.length) throw new Error("CURRICULUM_ARCHIVE_NO_TEXT");
-    await writeAudit(userId, "ai.curriculum_upload", "curriculum_cache", null, { fileName: input.fileName, archiveHash, files: imported.length });
-    return { ok: true, archiveFileName: input.fileName, archiveStorageKey: uploaded.key, archiveStorageUrl: uploaded.url, imported };
+    if (!imported.length) throw new Error(skipped.length ? "CURRICULUM_ARCHIVE_NO_VALID_TEXT" : "CURRICULUM_ARCHIVE_NO_TEXT");
+    await writeAudit(userId, "ai.curriculum_upload", "curriculum_cache", null, { fileName: input.fileName, archiveHash, files: imported.length, skipped: skipped.length });
+    return { ok: true, archiveFileName: input.fileName, archiveStorageKey: uploaded.key, archiveStorageUrl: uploaded.url, imported, skipped };
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
 
@@ -142,7 +146,10 @@ export async function listCurriculumCache(userId: number) {
 
 export const driveLearningAreaFor = (subject: string) => subject.trim().toLowerCase() === "cre" ? "Christian Religious Education" : subject.trim();
 
-async function lookupDriveCurriculum(grade: string, subject: string, query: string | undefined, userId: number, schoolId: number): Promise<CurriculumLookup | null> {
+/** A Drive document was found but its text is not usable curriculum content. */
+type DriveRejected = { rejected: string };
+
+async function lookupDriveCurriculum(grade: string, subject: string, query: string | undefined, userId: number, schoolId: number): Promise<CurriculumLookup | DriveRejected | null> {
   if (missingDriveSettings().length) return null;
   try {
     const result = await getDriveService().retrieve({ userId, schoolId }, { grade, learningArea: driveLearningAreaFor(subject), query });
@@ -156,6 +163,11 @@ async function lookupDriveCurriculum(grade: string, subject: string, query: stri
     const content = passages.map(page => `[${page.documentName} · ${page.locator}]\n${page.content}`).join("\n\n").slice(0, MAX_TEXT_BYTES);
     if (!content.trim()) return null;
     const first = result.documents[0];
+    const check = validateCurriculumText(content);
+    if (!check.ok) {
+      console.warn(`[Teaching Documents] Google Drive document "${first.name}" was found but rejected as a curriculum source (${check.reason}).`);
+      return { rejected: `The Google Drive document "${first.name}" was found, but its text is not usable. ${check.message}` };
+    }
     return {
       status: "verified",
       grade,
@@ -179,18 +191,27 @@ async function lookupDriveCurriculum(grade: string, subject: string, query: stri
 export async function lookupKicdCurriculum(grade: string, subject: string, userId?: number, query?: string): Promise<CurriculumLookup> {
   const selected = sourceFor(grade, subject) ?? { grade, subject, sourceDocument: "Matching KICD curriculum design", sourceUrl: KICD_INDEX, readerUrl: KICD_JUNIOR, version: "Not resolved", section: `${grade} / ${subject}` };
   const cacheKey = cacheKeyFor(selected.grade, selected.subject);
+  let rejectedNote = "";
   if (userId) {
     const schoolId = await actorSchoolId(userId);
     const drive = await lookupDriveCurriculum(selected.grade, selected.subject, query?.trim() || undefined, userId, schoolId);
-    if (drive) return drive;
+    if (drive && "status" in drive) return drive;
+    if (drive) rejectedNote = drive.rejected;
     const db = await getDb();
     if (db) {
       const candidates = await db.select().from(curriculumCache).where(and(eq(curriculumCache.schoolId, schoolId), eq(curriculumCache.grade, selected.grade))).orderBy(desc(curriculumCache.createdAt)).limit(100);
       const rows = candidates.filter(row => normalizeSubject(row.learningArea ?? "") === normalizeSubject(selected.subject)).slice(0, 10);
-      if (rows.length) {
-        return { status: "verified", ...selected, sourceDocument: rows[0].sourceDocument, sourceUrl: rows[0].sourceUrl, readerUrl: rows[0].readerUrl, version: rows[0].version, section: rows[0].section, cacheKey, content: rows.map(row => row.contentText).join("\n\n"), message: `Verified from ${rows[0].archiveFileName}; indexed content is school-scoped and retained with its curriculum archive.` };
+      // Stored text that is web-page code (for example from an earlier bad import) is ignored, never served as curriculum.
+      const usable = rows.filter(row => validateCurriculumText(row.contentText).ok);
+      if (usable.length) {
+        return { status: "verified", ...selected, sourceDocument: usable[0].sourceDocument, sourceUrl: usable[0].sourceUrl, readerUrl: usable[0].readerUrl, version: usable[0].version, section: usable[0].section, cacheKey, content: usable.map(row => row.contentText).join("\n\n"), message: `Verified from ${usable[0].archiveFileName}; indexed content is school-scoped and retained with its curriculum archive.` };
+      }
+      if (rows.length && !rejectedNote) {
+        const firstCheck = validateCurriculumText(rows[0].contentText);
+        rejectedNote = `Stored curriculum text for ${selected.grade} ${selected.subject} was found, but it is not usable. ${firstCheck.ok ? "" : firstCheck.message}`.trim();
       }
     }
   }
-  return { status: "upload_required", ...selected, cacheKey, content: null, message: "The official KICD reader is identified, but its document text is not available for permitted server extraction. Upload the authorised curriculum design ZIP to verify this document before generation." };
+  const baseMessage = "The official KICD reader is identified, but its document text is not available for permitted server extraction. Upload the authorised curriculum design ZIP to verify this document before generation.";
+  return { status: "upload_required", ...selected, cacheKey, content: null, message: rejectedNote ? `${rejectedNote} Upload the authorised curriculum design ZIP to verify this document before generation.` : baseMessage };
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
 import { NexusDriveLibrary } from "@/components/NexusDriveLibrary";
+import { validateCurriculumText } from "@shared/curriculum-source";
 
 type Tab = "studio" | "media" | "drive" | "assistant" | "documents" | "activity" | "settings";
 type Doc = { id: number | string; title: string; documentType?: string; type?: string; grade: string; subject: string; term: string; topic: string; body: string; createdAt: string | Date };
@@ -94,7 +95,7 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
     const totalLessons = Math.min((Number(weeks) || 1) * (Number(lessonsPerWeek) || 1), 48);
     const excerpts = verifiedText.split(/(?<=[.!?])\s+/).map(clean).filter(Boolean).slice(0, totalLessons);
     if (excerpts.length) return excerpts.map((excerpt, i) => ({
-      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: `Verified KICD source excerpt · ${halfTermWeek}`, subStrand: "See source text",
+      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: "Verified KICD source excerpt", subStrand: "See source text",
       outcome: excerpt, experiences: "Teacher to select learning experiences from the approved design and record the actual classroom evidence.", inquiry: "What evidence from the approved design should learners explore?", resources: "Authorised curriculum design and approved school resources.", assessment: "Assess against the specific outcome in the approved design.", refl: ""
     }));
     const focus = clean(topic) || `${subject} learning progression`;
@@ -132,6 +133,12 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
       reset();
       setCurriculumSource(lookup);
       return toast.error("Verified KICD curriculum is required before generation");
+    }
+    const sourceCheck = validateCurriculumText(lookup.content);
+    if (!sourceCheck.ok) {
+      reset();
+      setCurriculumSource({ ...lookup, status: "upload_required", message: sourceCheck.message });
+      return toast.error(sourceCheck.message);
     }
     setSaved(false);
     if (kind === "Scheme of Work") {
