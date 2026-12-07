@@ -41,7 +41,7 @@ const SOURCES: Source[] = [
   { grade: "Grade 9", subject: "Mathematics", sourceDocument: "Grade 9 Mathematics Curriculum Design", sourceUrl: KICD_INDEX, readerUrl: "https://drive.google.com/file/d/1HgntYl8nS1zydy8k00KrjEt_zJiMqISL/preview", version: "KICD online reader · current listing", section: "Grade 9 / Mathematics" },
 ];
 
-const normalizeSubject = (value: string) => {
+export const normalizeSubject = (value: string) => {
   const lower = value.toLowerCase().trim();
   if (/^(cre|christian religious education|christian religious)$/.test(lower)) return "cre";
   if (/^agriculture and nutrition$/.test(lower)) return "agriculture";

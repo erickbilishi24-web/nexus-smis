@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
 import { NexusDriveLibrary } from "@/components/NexusDriveLibrary";
 import { validateCurriculumText } from "@shared/curriculum-source";
+import { buildScheme } from "@shared/scheme-builder";
 
 type Tab = "studio" | "media" | "drive" | "assistant" | "documents" | "activity" | "settings";
 type Doc = { id: number | string; title: string; documentType?: string; type?: string; grade: string; subject: string; term: string; topic: string; body: string; createdAt: string | Date };
@@ -77,7 +78,8 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
   const [lessonVenue, setLessonVenue] = useState("Classroom");
   const [questionCount, setQuestionCount] = useState("5");
   const [weeks, setWeeks] = useState("12");
-  const [halfTermWeek, setHalfTermWeek] = useState("Week 5");
+  const [halfTermWeek, setHalfTermWeek] = useState("5");
+  const [coveredLessons, setCoveredLessons] = useState("");
   const [lessonsPerWeek, setLessonsPerWeek] = useState("5");
   const [draft, setDraft] = useState("");
   const [schemeRows, setSchemeRows] = useState<TeachingTableRow[]>([]);
@@ -85,28 +87,13 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
   const [saved, setSaved] = useState(false);
   const [curriculumSource, setCurriculumSource] = useState<{ sourceDocument: string; readerUrl: string; version: string; message: string; status: "verified" | "upload_required"; content?: string | null } | null>(null);
   const curriculumLookup = trpc.smis.ai.curriculumLookup.useMutation();
+  const curriculumRecords = trpc.smis.ai.curriculumRecords.useMutation();
   const curriculumUpload = trpc.smis.ai.curriculumUpload.useMutation({ onSuccess: result => { toast.success(`Imported ${result.imported.length} curriculum file${result.imported.length === 1 ? "" : "s"}`); void utils.smis.ai.curriculumCache.invalidate(); }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
   const curriculumCache = trpc.smis.ai.curriculumCache.useQuery();
   const documentTypes = ["Scheme of Work", "Lesson Plan", "Assignment", "Assessment", "Record of Work", "Professional Journal"];
 
   const header = () => `School: Current NEXUS school\nTeacher: ${teacher.trim() || "________________"}\nAcademic year: ${year}\nTerm: ${term}\nGrade: ${grade}\nLearning area: ${subject}\nClass roll / learner count: ${classRoll.trim() || "________________"}\nLesson time: ${startTime}–${endTime}\nVenue: ${lessonVenue}`;
   const clean = (value: string) => value.replace(/\s+/g, " ").trim();
-  const makeSchemeRows = (verifiedText = ""): TeachingTableRow[] => {
-    const totalLessons = Math.min((Number(weeks) || 1) * (Number(lessonsPerWeek) || 1), 48);
-    const excerpts = verifiedText.split(/(?<=[.!?])\s+/).map(clean).filter(Boolean).slice(0, totalLessons);
-    if (excerpts.length) return excerpts.map((excerpt, i) => ({
-      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: "Verified KICD source excerpt", subStrand: "See source text",
-      outcome: excerpt, experiences: "Teacher to select learning experiences from the approved design and record the actual classroom evidence.", inquiry: "What evidence from the approved design should learners explore?", resources: "Authorised curriculum design and approved school resources.", assessment: "Assess against the specific outcome in the approved design.", refl: ""
-    }));
-    const focus = clean(topic) || `${subject} learning progression`;
-    return Array.from({ length: totalLessons }, (_, i) => ({
-      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: focus, subStrand: "__________________",
-      outcome: `By the end of the lesson, the learner should be able to: define, explain, demonstrate and apply key ideas from ${focus}.`,
-      experiences: "In groups or pairs, learners are guided to brainstorm prior knowledge, use approved digital or print resources, discuss the concept, practise the skill and present their work.",
-      inquiry: `How can we explain and apply ${focus}?`, resources: "Learner's Book. Lesson notes. Charts. Digital devices. Locally available materials.",
-      assessment: "Observation. Oral questions. Written task. Checklists. Assessment rubric.", refl: ""
-    }));
-  };
   const makeLessonRows = (): Array<[string, string]> => {
     const focus = clean(topic) || `${subject} learning progression`;
     return [
@@ -125,8 +112,43 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
       ["Teacher confirmation", "Draft for review. Confirm the lesson only after checking it against the approved KICD curriculum design and the actual lesson delivered."]
     ];
   };
+  // A scheme is built from the design's own sub-strands (outcomes, experiences, questions), never from sliced text.
+  const buildSchemeOfWork = async () => {
+    const found = await curriculumRecords.mutateAsync({ grade, subject });
+    if (!found.records.length) {
+      reset();
+      setCurriculumSource({ sourceDocument: found.sourceName || `${grade} ${subject}`, readerUrl: KICD_CURRICULUM_URL, version: "No structured curriculum records", message: found.message, status: "upload_required", content: null });
+      return toast.error("No curriculum sub-strands could be read for this grade and learning area");
+    }
+    const perWeek = Math.max(1, Number(lessonsPerWeek) || 5);
+    const termWeeks = Math.min(Math.max(1, Number(weeks) || 12), 12);
+    const half = Number(halfTermWeek.replace(/\D/g, "")) || null;
+    const lessonsPerTerm = (termWeeks - (half && half <= termWeeks ? 1 : 0)) * perWeek;
+    const termNumber = Number(term.replace(/\D/g, "")) || 1;
+    const skip = coveredLessons.trim() !== "" ? Math.max(0, Number(coveredLessons) || 0) : (termNumber - 1) * lessonsPerTerm;
+    const built = buildScheme(found.records, { weeks: termWeeks, lessonsPerWeek: perWeek, halfTermWeek: half, skipLessons: skip });
+    if (!built.rows.length) {
+      reset();
+      setCurriculumSource({ sourceDocument: found.sourceName, readerUrl: KICD_CURRICULUM_URL, version: `${found.records.length} sub-strands`, message: `The design has no lessons left after ${skip} lessons already taught. Lower "Lessons already taught" or choose an earlier term.`, status: "upload_required", content: null });
+      return toast.error("No lessons are left in the design after the lessons already taught");
+    }
+    const unreviewed = found.records.filter(record => record.status !== "approved").length;
+    const notes = [
+      found.message,
+      `Built from ${found.records.length} sub-strands in ${found.sourceName}; ${unreviewed ? `${unreviewed} not yet approved by a reviewer` : "all approved"}.`,
+      `${built.lessonsScheduled} of ${built.lessonsAvailable} lessons scheduled${skip ? `, after ${skip} lessons taught in earlier terms` : ""}.`,
+      built.needsChecking.length ? `Check wording against the design: ${built.needsChecking.join("; ")}.` : "",
+      built.carriedOver.length ? `Continues in the next term: ${built.carriedOver.join("; ")}.` : "",
+      "Outcomes and experiences are the design's own wording; spreading them across lessons is a suggestion for the teacher to confirm.",
+    ].filter(Boolean);
+    setCurriculumSource({ sourceDocument: found.sourceName, readerUrl: KICD_CURRICULUM_URL, version: `${found.records.length} sub-strands read from the design`, message: notes.join(" "), status: "verified", content: null });
+    setSaved(false); setSchemeRows(built.rows); setLessonRows([]);
+    setDraft(JSON.stringify({ format: "KICD-reference-table", source: KICD_CURRICULUM_URL, halfTermWeek: half, lessonsPerWeek: perWeek, header: header(), notes, columns: ["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"], rows: built.rows }, null, 2));
+    toast.success("Scheme of Work built from the curriculum design");
+  };
   const buildDraft = async () => {
     if (!topic.trim() && kind !== "Scheme of Work") return toast.error("Enter a topic or strand first");
+    if (kind === "Scheme of Work") return buildSchemeOfWork();
     const lookup = await curriculumLookup.mutateAsync({ grade, subject, query: topic.trim() || undefined });
     setCurriculumSource(lookup);
     if (lookup.status !== "verified") {
@@ -141,10 +163,7 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
       return toast.error(sourceCheck.message);
     }
     setSaved(false);
-    if (kind === "Scheme of Work") {
-      const rows = makeSchemeRows(lookup.content ?? ""); setSchemeRows(rows); setLessonRows([]);
-      setDraft(JSON.stringify({ format: "KICD-reference-table", source: KICD_CURRICULUM_URL, halfTermWeek, lessonsPerWeek, header: header(), columns: ["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"], rows }, null, 2));
-    } else if (kind === "Lesson Plan") {
+    if (kind === "Lesson Plan") {
       const rows = makeLessonRows(); setLessonRows(rows); setSchemeRows([]);
       setDraft(`${header()}\n\nCBC LESSON PLAN\n\n${rows.map(([label, value]) => `${label.toUpperCase()}\n${value}`).join("\n\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nSource note: The excerpt above is from the authorised curriculum upload. Confirm the selected outcome and actual classroom evidence before use.`);
     } else {
@@ -173,7 +192,7 @@ function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documen
     <div className="rounded-xl border border-[#e5d9b8] bg-[#fff9e9] px-4 py-3 text-xs leading-5 text-[#6f5b2e]"><strong>Source and review:</strong> NEXUS checks your school-scoped indexed Google Drive curriculum first, then the authorised KICD curriculum cache. It will not invent strands, outcomes, or CBC content when neither verified source is available. Connect and sync Drive or upload an authorised curriculum design before generation.</div>
     <div className="soft-card rounded-xl p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="eyebrow">Authorised curriculum library</p><h3 className="mt-1 font-bold text-[#28483f]">Super Admin curriculum library</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-[#718077]">The original ZIP is retained in school-scoped storage for migration, while supported files inside it are indexed for matching grade and learning area.</p></div>{isSuperAdmin ? <label className="action-button cursor-pointer"><Upload size={15}/>{curriculumUpload.isPending ? "Indexing…" : "Choose ZIP"}<input type="file" accept=".zip,application/zip" className="sr-only" disabled={curriculumUpload.isPending} onChange={event => { const file = event.target.files?.[0]; if (file) uploadArchive(file); event.currentTarget.value = ""; }}/></label> : <span className="rounded-full bg-[#f8e8e5] px-3 py-2 text-xs font-bold text-[#8b3f35]">Super Admin only</span>}</div>{curriculumCache.data && curriculumCache.data.length > 0 && <div className="mt-3 rounded-lg bg-[#edf8ef] px-3 py-2 text-xs text-[#255b38]"><p><strong>{curriculumCache.data.length}</strong> indexed source file{curriculumCache.data.length === 1 ? "" : "s"} available in this school cache. The cache and original ZIP remain linked by archive metadata for migration.</p><div className="mt-2 flex flex-wrap gap-2">{curriculumCache.data.slice(0, 8).map(item => <span key={item.id} className="rounded-full bg-white/80 px-2 py-1 text-[.68rem] font-semibold">{item.grade || "Unmapped grade"} · {item.learningArea || "Unmapped area"} · {item.relativePath}</span>)}{curriculumCache.data[0]?.archiveStorageUrl && <a className="font-bold underline" href={curriculumCache.data[0].archiveStorageUrl} target="_blank" rel="noreferrer">Download original ZIP for migration</a>}</div></div>}</div>
     {curriculumSource && <div className={`rounded-xl border px-4 py-3 text-xs leading-5 ${curriculumSource.status === "verified" ? "border-[#b9d8c2] bg-[#edf8ef] text-[#255b38]" : "border-[#e5c7c0] bg-[#fff1ee] text-[#8b3f35]"}`}><strong>{curriculumSource.status === "verified" ? "Verified curriculum source" : "Authorised upload required"}:</strong> {curriculumSource.sourceDocument} · {curriculumSource.version}. <a href={curriculumSource.readerUrl} target="_blank" rel="noreferrer" className="font-bold underline">Open KICD reader</a><span className="block mt-1">{curriculumSource.message}</span></div>}
-    <div className="grid gap-5 xl:grid-cols-[.75fr_1.25fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Document builder</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Choose a teaching workflow</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Document type"><select value={kind} onChange={e => { setKind(e.target.value); reset(); }}>{documentTypes.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Grade / class"><select value={grade} onChange={e => setGrade(e.target.value)}>{[7,8,9].map(item => <option key={item}>Grade {item}</option>)}</select></Field><Field label="Learning area"><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Term"><select value={term} onChange={e => setTerm(e.target.value)}>{[1,2,3].map(item => <option key={item}>Term {item}</option>)}</select></Field><Field label="Academic year"><input value={year} onChange={e => setYear(e.target.value)} inputMode="numeric" /></Field><Field label="Teacher name"><input value={teacher} onChange={e => setTeacher(e.target.value)} placeholder="Optional" /></Field><Field label="Topic / strand" className="sm:col-span-2"><input value={topic} onChange={e => setTopic(e.target.value)} placeholder={kind === "Scheme of Work" ? "Optional: strand or learning progression" : "e.g. Structure of the atom"} /></Field>{kind === "Lesson Plan" && <Field label="Duration (minutes)"><input type="number" min="5" max="240" value={duration} onChange={e => setDuration(e.target.value)} /></Field>}{(kind === "Assignment" || kind === "Assessment") && <Field label="Question count"><input type="number" min="1" max="20" value={questionCount} onChange={e => setQuestionCount(e.target.value)} /></Field>}{kind === "Scheme of Work" && <Field label="Weeks"><input type="number" min="1" max="12" value={weeks} onChange={e => setWeeks(e.target.value)} /></Field>}</div><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={buildDraft} className="action-button"><WandSparkles size={15}/>Generate table</button><button type="button" onClick={reset} className="quiet-button">Clear</button></div></article>
+    <div className="grid gap-5 xl:grid-cols-[.75fr_1.25fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Document builder</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Choose a teaching workflow</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Document type"><select value={kind} onChange={e => { setKind(e.target.value); reset(); }}>{documentTypes.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Grade / class"><select value={grade} onChange={e => setGrade(e.target.value)}>{[7,8,9].map(item => <option key={item}>Grade {item}</option>)}</select></Field><Field label="Learning area"><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Term"><select value={term} onChange={e => setTerm(e.target.value)}>{[1,2,3].map(item => <option key={item}>Term {item}</option>)}</select></Field><Field label="Academic year"><input value={year} onChange={e => setYear(e.target.value)} inputMode="numeric" /></Field><Field label="Teacher name"><input value={teacher} onChange={e => setTeacher(e.target.value)} placeholder="Optional" /></Field><Field label="Topic / strand" className="sm:col-span-2"><input value={topic} onChange={e => setTopic(e.target.value)} placeholder={kind === "Scheme of Work" ? "Optional: strand or learning progression" : "e.g. Structure of the atom"} /></Field>{kind === "Lesson Plan" && <Field label="Duration (minutes)"><input type="number" min="5" max="240" value={duration} onChange={e => setDuration(e.target.value)} /></Field>}{(kind === "Assignment" || kind === "Assessment") && <Field label="Question count"><input type="number" min="1" max="20" value={questionCount} onChange={e => setQuestionCount(e.target.value)} /></Field>}{kind === "Scheme of Work" && <Field label="Weeks"><input type="number" min="1" max="12" value={weeks} onChange={e => setWeeks(e.target.value)} /></Field>}{kind === "Scheme of Work" && <Field label="Lessons per week"><input type="number" min="1" max="10" value={lessonsPerWeek} onChange={e => setLessonsPerWeek(e.target.value)} /></Field>}{kind === "Scheme of Work" && <Field label="Half-term week"><input type="number" min="1" max="12" value={halfTermWeek} onChange={e => setHalfTermWeek(e.target.value)} placeholder="e.g. 5" /></Field>}{kind === "Scheme of Work" && <Field label="Lessons already taught"><input type="number" min="0" max="400" value={coveredLessons} onChange={e => setCoveredLessons(e.target.value)} placeholder="Automatic from the term" /></Field>}</div><div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={buildDraft} className="action-button"><WandSparkles size={15}/>Generate table</button><button type="button" onClick={reset} className="quiet-button">Clear</button></div></article>
       <article className="soft-card min-w-0 rounded-[1.15rem] p-5"><div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Review and save</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">{draft ? `${kind} · table preview` : "No draft yet"}</h2></div>{saved && <span className="rounded-full bg-[#e7f0e7] px-3 py-1 text-xs font-bold text-[#1d6a57]">Saved</span>}</div>{kind === "Scheme of Work" && schemeRows.length > 0 ? <div className="mt-4 overflow-auto rounded-lg border border-[#aeb9ad]"><table className="min-w-[1500px] border-collapse text-[10px] leading-4"><thead className="bg-[#edf2ed]"><tr>{["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"].map(c => <th key={c} className="border border-[#aeb9ad] px-2 py-2 text-left font-bold text-[#28483f]">{c}</th>)}</tr></thead><tbody>{schemeRows.map((row, i) => <tr key={`${row.wk}-${row.lsn}-${i}`}><td className="border border-[#c8d0c7] p-2">{row.wk}</td><td className="border border-[#c8d0c7] p-2">{row.lsn}</td><td className="border border-[#c8d0c7] p-2">{row.strand}</td><td className="border border-[#c8d0c7] p-2">{row.subStrand}</td><td className="border border-[#c8d0c7] p-2">{row.outcome}</td><td className="border border-[#c8d0c7] p-2">{row.experiences}</td><td className="border border-[#c8d0c7] p-2">{row.inquiry}</td><td className="border border-[#c8d0c7] p-2">{row.resources}</td><td className="border border-[#c8d0c7] p-2">{row.assessment}</td><td className="border border-[#c8d0c7] p-2">{row.refl}</td></tr>)}</tbody></table></div> : kind === "Lesson Plan" && lessonRows.length > 0 ? <div className="mt-4 space-y-5 rounded-lg border border-[#e4e0d6] bg-[#fffefa] p-5 text-sm leading-6">{lessonRows.map(([label, value]) => <section key={label}><h3 className="mb-1 text-xs font-bold uppercase tracking-[.08em] text-[#1d6a57]">{label}</h3><p className="whitespace-pre-wrap text-[#3f5148]">{value}</p></section>)}</div> : <textarea value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} placeholder="Your editable teaching document will appear here." className="mt-4 min-h-[30rem] w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-4 font-mono text-xs leading-5 outline-none focus:border-[#1d6a57]" />}{draft && (schemeRows.length > 0 || lessonRows.length > 0) && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-[#1d6a57]">View/edit serialized saved draft</summary><textarea value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} className="mt-2 min-h-40 w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-3 font-mono text-[10px] leading-4" /></details>}<div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={curriculumLookup.isPending || saving || !draft} onClick={save} className="action-button disabled:opacity-50"><Save size={15}/>{saving ? "Saving…" : "Save to My AI Documents"}</button><button type="button" disabled={curriculumLookup.isPending} onClick={() => void buildDraft()} className="quiet-button disabled:opacity-50"><WandSparkles size={15}/>{curriculumLookup.isPending ? "Checking KICD…" : "Check KICD source again"}</button><button type="button" disabled={!draft} onClick={() => window.print()} className="quiet-button disabled:opacity-50"><Printer size={15}/>Print / PDF</button></div></article></div>
   </section>;
 }

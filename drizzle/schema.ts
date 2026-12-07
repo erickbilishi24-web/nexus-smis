@@ -1168,6 +1168,41 @@ export const curriculumCache = mysqlTable("curriculum_cache", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => ({ curriculumCacheScope: index("curriculum_cache_scope_idx").on(table.schoolId, table.grade, table.learningArea), curriculumCacheHash: index("curriculum_cache_hash_idx").on(table.schoolId, table.archiveSha256) }));
 
+// Sub-strand records read from a curriculum design, so Teaching Documents can use the design's own structure.
+// Wording is copied from the design. Each record starts as needs_review and is used only as labelled until a person approves it.
+export const curriculumRecords = mysqlTable("curriculum_records", {
+  id: int("id").autoincrement().primaryKey(),
+  schoolId: int("schoolId").notNull(),
+  grade: varchar("grade", { length: 80 }).notNull(),
+  learningArea: varchar("learningArea", { length: 140 }).notNull(),
+  strandNumber: int("strandNumber").notNull(),
+  strand: varchar("strand", { length: 200 }).notNull(),
+  subStrandCode: varchar("subStrandCode", { length: 20 }).notNull(),
+  codeFromSource: int("codeFromSource").notNull().default(1),
+  subStrand: varchar("subStrand", { length: 255 }).notNull(),
+  lessons: int("lessons"),
+  // Lists are stored as JSON text.
+  outcomes: longtext("outcomes").notNull(),
+  experiences: longtext("experiences").notNull(),
+  inquiryQuestions: longtext("inquiryQuestions").notNull(),
+  coreCompetencies: longtext("coreCompetencies").notNull(),
+  valuesList: longtext("valuesList").notNull(),
+  pcis: longtext("pcis").notNull(),
+  linkToOtherSubjects: text("linkToOtherSubjects").notNull(),
+  warnings: text("warnings").notNull(),
+  contentHash: varchar("contentHash", { length: 64 }).notNull(),
+  sourceName: varchar("sourceName", { length: 255 }).notNull(),
+  sourceKind: mysqlEnum("sourceKind", ["drive", "upload"]).notNull(),
+  sourceDriveDocumentId: int("sourceDriveDocumentId"),
+  sourceRevisionId: int("sourceRevisionId"),
+  pageFrom: varchar("pageFrom", { length: 20 }),
+  pageTo: varchar("pageTo", { length: 20 }),
+  status: mysqlEnum("status", ["needs_review", "approved", "rejected"]).notNull().default("needs_review"),
+  reviewedByUserId: int("reviewedByUserId"),
+  reviewedAt: timestamp("reviewedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => ({ curriculumRecordsScope: index("curriculum_records_scope_idx").on(table.schoolId, table.grade, table.learningArea), curriculumRecordsSource: index("curriculum_records_source_idx").on(table.schoolId, table.sourceKind, table.sourceDriveDocumentId) }));
+
 
 // NEXUS AI Google Drive library. Every row is scoped to the school and user who connected the account.
 export const nexusDriveConnections = mysqlTable("nexus_drive_connections", {

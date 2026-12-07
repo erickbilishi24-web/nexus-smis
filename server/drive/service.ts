@@ -304,6 +304,20 @@ export function createDriveService(deps: DriveDeps) {
       };
     },
 
+    /** Every indexed page of a document, in order, for building structured records. Reads in batches and stops at the page count. */
+    async readAllPages(actor: Actor, documentId: number, maxPages = 400) {
+      const document = await visibleDocument(actor, documentId);
+      if (!document.currentRevisionId) return { name: document.name, revisionId: null, pages: [] as Array<{ number: number; locator: string; content: string }> };
+      const pages: Array<{ number: number; locator: string; content: string }> = [];
+      const limit = Math.min(document.pageCount || maxPages, maxPages);
+      for (let from = 1; from <= limit; from += 50) {
+        const batch = await store.getPages(document.currentRevisionId, from, Math.min(50, limit - from + 1));
+        if (!batch.length) break;
+        for (const { number, locator, content } of batch) pages.push({ number, locator, content });
+      }
+      return { name: document.name, revisionId: document.currentRevisionId, pages };
+    },
+
     async readDocument(actor: Actor, documentId: number, fromPage: number) {
       const document = await visibleDocument(actor, documentId);
       const pages = document.currentRevisionId ? await store.getPages(document.currentRevisionId, fromPage, 5) : [];
