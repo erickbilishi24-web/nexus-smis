@@ -1,0 +1,13 @@
+{
+  "note": "Teaching example: Kiswahili designs use these header words. Feeding this file to `train correct` is all it takes to make the engine read them.",
+  "headers": [
+    ["Mada", "strand"], ["MADA", "strand"], ["Mada Kuu", "strand"],
+    ["Mada Ndogo", "substrand"], ["MADA NDOGO", "substrand"], ["Mada ndogo", "substrand"], ["Mada Ndogo (Idadi ya vipindi)", "substrand"],
+    ["Matokeo Maalum Yanayotarajiwa", "slo"], ["Matokeo Maalum", "slo"], ["MATOKEO MAALUM YANAYOTARAJIWA", "slo"], ["Matokeo yanayotarajiwa", "slo"], ["Matokeo Maalum ya Kujifunza", "slo"],
+    ["Shughuli za Kujifunza Zinazopendekezwa", "experience"], ["Shughuli za Kujifunza", "experience"], ["SHUGHULI ZA KUJIFUNZA ZINAZOPENDEKEZWA", "experience"], ["Mazoezi ya Kujifunza Yanayopendekezwa", "experience"],
+    ["Maswali Dadisi", "kiq"], ["MASWALI DADISI", "kiq"], ["Maswali Dadisi Muhimu", "kiq"], ["Swali Dadisi", "kiq"],
+    ["Vipindi", "lessons"], ["Idadi ya Vipindi", "lessons"], ["Idadi ya vipindi", "lessons"],
+    ["Viwango vya Kuzingatia katika Kutathmini", "other"], ["Kuzidisha Matarajio", "other"], ["Kufikia Matarajio", "other"], ["Kukaribia Matarajio", "other"], ["Chini ya Matarajio", "other"], ["Tathmini", "other"]
+  ],
+  "lesson_words": ["vipindi", "kipindi", "somo", "masomo"]
+}

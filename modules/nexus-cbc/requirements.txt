@@ -1,0 +1,5 @@
+pdfplumber>=0.11
+python-docx>=1.1
+flask>=3.0
+# PDF export: LibreOffice (soffice) must be installed on the server
+# Optional AI generation: set ANTHROPIC_API_KEY (no SDK needed)

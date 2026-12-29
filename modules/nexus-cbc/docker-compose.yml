@@ -1,0 +1,7 @@
+services:
+  cbc:
+    build: .
+    ports: ["8080:8080"]
+    volumes: ["cbc_data:/data"]
+    env_file: .env
+volumes: {cbc_data: {}}

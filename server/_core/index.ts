@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "crypto";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
@@ -7,10 +8,28 @@ import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
+import { getDb } from "../db";
+import { eq } from "drizzle-orm";
+import { schools } from "../../drizzle/schema";
 import { registerDriveRoutes } from "../drive/routes";
 import { serveStatic, setupVite } from "./vite";
 
 const arcadeAssetCache = new Map<string, Promise<{ contentType: string; body: Buffer }>>();
+
+function signCbcSso(payload: Record<string, unknown>, secret: string) {
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", secret).update(body).digest("base64url");
+  return `${body}.${signature}`;
+}
+
+function collectRequestBody(req: express.Request) {
+  return new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", chunk => chunks.push(Buffer.from(chunk)));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -34,12 +53,48 @@ async function findAvailablePort(startPort: number = 3000): Promise<number> {
 async function startServer() {
   const app = express();
   const server = createServer(app);
-  // Configure body parser with larger size limit for file uploads
-  app.use(express.json({ limit: "50mb" }));
-  app.use(express.urlencoded({ limit: "50mb", extended: true }));
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerDriveRoutes(app);
+  const proxyCbc = async (req: express.Request, res: express.Response) => {
+    const context = await createContext({ req, res, info: undefined as never });
+    const user = context.user;
+    const secret = process.env.NEXUS_SSO_SECRET?.trim();
+    const serviceUrl = (process.env.NEXUS_CBC_URL || "http://127.0.0.1:5050").replace(/\/$/, "");
+    if (!user || !user.schoolId) return res.status(401).send("NEXUS login required");
+    if (!secret) return res.status(503).send("CBC SSO is not configured");
+    const db = await getDb();
+    if (!db) return res.status(503).send("School directory is unavailable");
+    const school = (await db.select({ name: schools.schoolName }).from(schools).where(eq(schools.id, user.schoolId)).limit(1))[0];
+    if (!school) return res.status(403).send("No active school workspace is assigned to this account");
+    const role = user.role === "admin" ? "admin" : "teacher";
+    const identity = signCbcSso({
+      school_id: String(user.schoolId),
+      school_name: school.name,
+      user_id: String(user.id),
+      name: user.name || user.username || user.email || `User ${user.id}`,
+      role,
+      exp: Math.floor(Date.now() / 1000) + 300,
+    }, secret);
+    const suffix = req.path.replace(/^\/cbc-records/, "") || "/";
+    const body = ["GET", "HEAD"].includes(req.method) ? undefined : await collectRequestBody(req);
+    const headers = new Headers();
+    const contentType = req.headers["content-type"];
+    if (contentType) headers.set("content-type", Array.isArray(contentType) ? contentType[0] : contentType);
+    headers.set("x-nexus-token", identity);
+    const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+    const upstream = await fetch(`${serviceUrl}${suffix}${query}`, { method: req.method, headers, body: body as unknown as BodyInit | undefined, redirect: "manual" });
+    const responseType = upstream.headers.get("content-type") || "application/octet-stream";
+    res.status(upstream.status).setHeader("Content-Type", responseType);
+    if (suffix === "/" && responseType.includes("text/html")) {
+      let html = await upstream.text();
+      html = html.replaceAll('href="/static/', 'href="/cbc-records/static/').replaceAll('src="/static/', 'src="/cbc-records/static/');
+      return res.send(html);
+    }
+    return res.send(Buffer.from(await upstream.arrayBuffer()));
+  };
+  app.all("/cbc-records", proxyCbc);
+  app.all("/cbc-records/*", proxyCbc);
   // Proxy the public PrinceJS build into the app's origin so the arcade touch
   // controls can send keyboard events into the game iframe. Cross-origin
   // postMessage calls alone are ignored by PrinceJS because it has no listener.

@@ -1,0 +1,42 @@
+[
+ {
+  "round": 1,
+  "documents": 19,
+  "content_examples": 6468,
+  "content_cv": 0.9532835641809415,
+  "header_examples": 2248,
+  "header_cv": 0.9959970304380104,
+  "at": "2026-12-27 22:25:13"
+ },
+ {
+  "round": 2,
+  "documents": 19,
+  "content_examples": 6585,
+  "content_cv": 0.9553232170302571,
+  "header_examples": 2248,
+  "header_cv": 0.9959970304380104,
+  "at": "2026-12-27 22:26:03"
+ },
+ {
+  "corrections": 29,
+  "at": "2026-12-27 22:57:19"
+ },
+ {
+  "round": 1,
+  "documents": 165,
+  "content_examples": 61541,
+  "content_cv": 0.9784271927739757,
+  "header_examples": 21654,
+  "header_cv": 0.9992149085784154,
+  "at": "2026-12-28 00:00:12"
+ },
+ {
+  "round": 2,
+  "documents": 165,
+  "content_examples": 62964,
+  "content_cv": 0.9745006567392072,
+  "header_examples": 29850,
+  "header_cv": 0.999463986599665,
+  "at": "2026-12-28 00:17:02"
+ }
+]

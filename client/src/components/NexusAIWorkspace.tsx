@@ -1,212 +1,1045 @@
-import { useMemo, useState } from "react";
-import { Activity, ArrowLeft, Copy, Download, ExternalLink, FileText, FolderOpen, History, Image as ImageIcon, Loader2, MessageCircle, Mic2, Music2, Printer, QrCode, Save, Settings2, ShieldCheck, Sparkles, Upload, Video, WandSparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  FolderOpen,
+  History,
+  Image as ImageIcon,
+  Loader2,
+  MessageCircle,
+  Mic2,
+  Music2,
+  Printer,
+  QrCode,
+  Save,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  Video,
+  WandSparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
 import { NexusDriveLibrary } from "@/components/NexusDriveLibrary";
 
-type Tab = "studio" | "media" | "drive" | "assistant" | "documents" | "activity" | "settings";
-type Doc = { id: number | string; title: string; documentType?: string; type?: string; grade: string; subject: string; term: string; topic: string; body: string; createdAt: string | Date };
-const tabs: Array<[Tab, string, typeof WandSparkles]> = [["studio", "PROFESSIONAL DOCUMENT STUDIO", WandSparkles], ["media", "MEDIA STUDIO", Sparkles], ["drive", "Drive Library", FolderOpen], ["assistant", "AI School Assistant", Sparkles], ["documents", "My AI Documents", FileText], ["activity", "AI Activity", ShieldCheck], ["settings", "AI Settings", Settings2]];
-const types = ["Scheme of Work", "Lesson Plan", "Lesson Notes", "Assessment", "Quiz", "Homework", "Worksheet"];
-const subjects = ["Arabic", "Agriculture and Nutrition", "Aviation Technology", "Biology", "Building Construction", "Business Studies", "Chemistry", "Chinese", "Christian Religious Education", "Computer Science", "Creative Activities", "Creative Arts", "Creative Arts and Sports", "Electrical Technology", "English", "Environmental Activities", "Fasihi ya Kiswahili", "Fine Arts", "French", "German", "Hindu Religious Education", "Home Science", "Indigenous Languages", "Integrated Science", "Islamic Religious Education", "Kiswahili", "Life Skills", "Mathematics", "Music", "Physical Education", "Physics", "Pre-Technical Studies", "Social Studies", "Visual Arts"];
-const teachingGrades = ["PP1", "PP2", ...Array.from({ length: 12 }, (_, index) => `Grade ${index + 1}`)];
-
+type Tab =
+  | "studio"
+  | "professional-documents"
+  | "media"
+  | "drive"
+  | "assistant"
+  | "documents"
+  | "activity"
+  | "settings";
+type Doc = {
+  id: number | string;
+  title: string;
+  documentType?: string;
+  type?: string;
+  grade: string;
+  subject: string;
+  term: string;
+  topic: string;
+  body: string;
+  createdAt: string | Date;
+};
+const tabs: Array<[Tab, string, typeof WandSparkles]> = [
+  ["studio", "AMAL AI", WandSparkles],
+  ["professional-documents", "PROFESSIONAL DOCUMENTS", FileText],
+  ["media", "MEDIA STUDIO", Sparkles],
+  ["drive", "Drive Library", FolderOpen],
+  ["assistant", "AI School Assistant", Sparkles],
+  ["documents", "My AI Documents", FileText],
+  ["activity", "AI Activity", ShieldCheck],
+  ["settings", "AI Settings", Settings2],
+];
 export function NexusAIWorkspace({ onHome }: { onHome?: () => void }) {
-  const [tab, setTab] = useState<Tab>("studio"); const [studioSection, setStudioSection] = useState<"amal" | "teaching">("amal"); const [question, setQuestion] = useState("Which learners have attendance below 75%?"); const [submitted, setSubmitted] = useState("");
-  const [activity, setActivity] = useState<Array<{ question: string; at: string }>>([]);
-  const [docType, setDocType] = useState("Lesson Plan"); const [subject, setSubject] = useState("Mathematics"); const [grade, setGrade] = useState("Grade 7"); const [term, setTerm] = useState("Term 2"); const [topic, setTopic] = useState(""); const [language, setLanguage] = useState("English"); const [difficulty, setDifficulty] = useState("Medium"); const [format, setFormat] = useState("Word"); const [dailyLimit, setDailyLimit] = useState("20");
-  const answer = trpc.smis.ai.ask.useQuery({ question: submitted }, { enabled: Boolean(submitted) });
+  const [tab, setTab] = useState<Tab>("studio");
+  const [language, setLanguage] = useState("English");
+  const [difficulty, setDifficulty] = useState("Medium");
+  const [format, setFormat] = useState("Word");
+  const [dailyLimit, setDailyLimit] = useState("20");
+  const [question, setQuestion] = useState(
+    "Which learners have attendance below 75%?"
+  );
+  const [submitted, setSubmitted] = useState("");
+  const [activity, setActivity] = useState<
+    Array<{ question: string; at: string }>
+  >([]);
+  const answer = trpc.smis.ai.ask.useQuery(
+    { question: submitted },
+    { enabled: Boolean(submitted) }
+  );
   const transactions = trpc.smis.ai.transactions.useQuery();
   const documents = trpc.smis.ai.documents.useQuery();
-  const utils = trpc.useUtils();
-  const generateImage = trpc.smis.ai.generateImage.useMutation({ onSuccess: result => {
-    const url = result.url;
-    if (url) setMediaImages(items => [{ id: `${Date.now()}-${url}`, url, prompt: mediaPrompt.trim(), createdAt: new Date().toISOString() }, ...items].slice(0, 60));
-    toast.success("Image generated successfully");
-  }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
-  const [mediaType, setMediaType] = useState<"image" | "song" | "audio" | "video">("image");
+  const generateImage = trpc.smis.ai.generateImage.useMutation({
+    onSuccess: result => {
+      const url = result.url;
+      if (url)
+        setMediaImages(items =>
+          [
+            {
+              id: `${Date.now()}-${url}`,
+              url,
+              prompt: mediaPrompt.trim(),
+              createdAt: new Date().toISOString(),
+            },
+            ...items,
+          ].slice(0, 60)
+        );
+      toast.success("Image generated successfully");
+    },
+    onError: error => toast.error(error.message.replaceAll("_", " ")),
+  });
+  const [mediaType, setMediaType] = useState<
+    "image" | "song" | "audio" | "video"
+  >("image");
   const [mediaPrompt, setMediaPrompt] = useState("");
-  const [mediaImages, setMediaImages] = useState<Array<{ id: string; url: string; prompt: string; createdAt: string }>>([]);
-  const [mediaRequests, setMediaRequests] = useState<Array<{ type: string; prompt: string; at: string }>>([]);
-  const saveDocument = trpc.smis.ai.saveDocument.useMutation({ onSuccess: () => { toast.success("Document created and saved to the school record"); void utils.smis.ai.documents.invalidate(); setTab("documents"); }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
-  const ask = () => { if (!question.trim()) return toast.error("Enter a question first"); setActivity(entries => [{ question: question.trim(), at: new Date().toLocaleString("en-KE") }, ...entries].slice(0, 100)); setSubmitted(question.trim()); };
-  const copy = () => { void navigator.clipboard?.writeText(answer.data?.facts.map(f => `${f.type}: ${f.text}`).join("\n\n") ?? ""); toast.success("AI answer copied"); };
-  const generate = () => { if (!topic.trim() && docType !== "Scheme of Work") return toast.error("Enter a topic or strand first"); const focus = topic.trim() || `${subject} learning progression`; const body = docType === "Scheme of Work" ? `## Administration\nSchool: Ebunangwe Junior School\nGrade: ${grade}\nLearning Area: ${subject}\nTerm: ${term}\n\n## Weekly plan\n1. Introduce ${focus} and establish prior knowledge.\n2. Develop the core concepts through guided Kenyan CBC activities.\n3. Apply learning through differentiated practice.\n4. Reflect, remediate gaps, and extend confident learners.` : `## Learning intention\nLearners will explore ${focus} in ${subject} through practical, competency-based activities.\n\n## Success criteria\n- Explain the key ideas using appropriate ${language} vocabulary.\n- Apply the learning to a familiar Kenyan context.\n- Demonstrate understanding through a formative task.\n\n## Lesson flow\n1. Starter and elicitation of prior knowledge.\n2. Teacher modelling and guided discovery.\n3. Pair or group practice with differentiation.\n4. Consolidation, assessment, and learner reflection.\n\n## Teacher notes\nDifficulty: ${difficulty}\nDuration: 40 minutes\nNo real learner personal data is included.`; saveDocument.mutate({ documentType: docType, title: `${docType} – ${subject} ${grade} – ${focus}`, grade, subject, term, topic: focus, body }); };
-  return <div className="page-enter space-y-6"><WorkspaceBreadcrumbs items={[{ label: "NEXUS AI" }, { label: tabs.find(([key]) => key === tab)?.[1] ?? "Professional Document Studio" }]} /><section className="flex flex-col gap-4 border-b border-[#dfdbd1] pb-5 lg:flex-row lg:items-end lg:justify-between"><div><p className="eyebrow">NEXUS intelligence · secure school workspace</p><h1 className="mt-1 font-editorial text-[2rem] leading-none text-[#193d32]">AI that works from authorized school facts.</h1><p className="mt-2 text-sm text-[#69796f]">Create CBC documents, ask school questions, review activity, and keep generated work organized without exposing secrets or learner data.</p></div><div className="flex gap-2"><button onClick={copy} className="quiet-button"><Copy size={15}/>Copy answer</button><button onClick={() => window.print()} className="action-button"><Printer size={15}/>Print / PDF</button></div></section><nav className="grid grid-cols-2 gap-2 rounded-xl border border-[#d8ded7] bg-[#fffefa] p-2 sm:grid-cols-3 lg:grid-cols-7" aria-label="NEXUS AI sections">{tabs.map(([key, label, Icon]) => <button key={key} type="button" onClick={() => setTab(key)} className={`flex items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-bold ${tab === key ? "bg-[#1d6a57] text-white shadow-sm" : "text-[#53675d] hover:bg-[#edf2ed]"}`}><Icon size={15}/>{label}</button>)}</nav>{tab === "studio" && <ProfessionalDocumentStudio section={studioSection} setSection={setStudioSection} onHome={onHome} onSave={input => saveDocument.mutate(input)} saving={saveDocument.isPending}/>} {tab === "media" && <MediaStudio mediaType={mediaType} setMediaType={setMediaType} prompt={mediaPrompt} setPrompt={setMediaPrompt} images={mediaImages} imagePending={generateImage.isPending} onGenerateImage={() => { if (!mediaPrompt.trim()) return toast.error("Describe what you want to create first"); generateImage.mutate({ prompt: mediaPrompt.trim() }); }} onQueueRequest={() => { if (!mediaPrompt.trim()) return toast.error("Describe what you want to create first"); setMediaRequests(items => [{ type: mediaType, prompt: mediaPrompt.trim(), at: new Date().toLocaleString("en-KE") }, ...items].slice(0, 20)); toast.success(`${mediaType === "song" ? "Song" : mediaType === "audio" ? "Audio" : "Video"} generation request saved`); }} requests={mediaRequests}/>} {tab === "drive" && <NexusDriveLibrary/>} {tab === "assistant" && <Assistant {...{ question, setQuestion, ask, answer }}/>} {tab === "documents" && <Documents docs={documents.data ?? []}/>} {tab === "activity" && <ActivityPanel entries={activity}/>} {tab === "settings" && <SettingsPanel {...{ language, setLanguage, difficulty, setDifficulty, format, setFormat, dailyLimit, setDailyLimit }}/>}<section className="soft-card rounded-[1.15rem] p-5"><div className="flex items-center gap-2"><History size={17} className="text-[#1d6a57]"/><div><p className="eyebrow">M-Pesa ledger</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Document payment history</h2></div></div><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-xs"><thead><tr className="border-y border-[#e7e2d7] uppercase tracking-wide text-[#718077]"><th className="px-3 py-3">Date</th><th>Document</th><th>Phone</th><th>Amount</th><th>Receipt</th><th>Status</th></tr></thead><tbody>{transactions.data?.map(row => <tr key={row.id} className="border-b border-[#eee9df]"><td className="px-3 py-3">{new Date(row.createdAt).toLocaleString("en-KE")}</td><td className="font-semibold text-[#28483f]">{row.documentTitle}<span className="block font-normal text-[#718077]">{row.documentType}</span></td><td>{row.phoneNumber ?? "—"}</td><td>KES {Number(row.amount).toLocaleString("en-KE", { minimumFractionDigits: 2 })}</td><td>{row.mpesaReceipt ?? "—"}</td><td><span className="rounded-full bg-[#edf2ed] px-2 py-1 font-bold capitalize text-[#1d6a57]">{row.status}</span></td></tr>)}{!transactions.isLoading && !transactions.data?.length && <tr><td colSpan={6} className="px-3 py-8 text-center text-[#718077]">No M-Pesa document transactions recorded yet.</td></tr>}</tbody></table></div><p className="mt-3 text-[.68rem] text-[#718077]">This ledger is ready for authorized M-Pesa callback records; it does not mark a payment as paid without a verified transaction receipt.</p></section></div>;
+  const [mediaImages, setMediaImages] = useState<
+    Array<{ id: string; url: string; prompt: string; createdAt: string }>
+  >([]);
+  const [mediaRequests, setMediaRequests] = useState<
+    Array<{ type: string; prompt: string; at: string }>
+  >([]);
+  const ask = () => {
+    if (!question.trim()) return toast.error("Enter a question first");
+    setActivity(entries =>
+      [
+        { question: question.trim(), at: new Date().toLocaleString("en-KE") },
+        ...entries,
+      ].slice(0, 100)
+    );
+    setSubmitted(question.trim());
+  };
+  const copy = () => {
+    void navigator.clipboard?.writeText(
+      answer.data?.facts.map(f => `${f.type}: ${f.text}`).join("\n\n") ?? ""
+    );
+    toast.success("AI answer copied");
+  };
+  return (
+    <div className="page-enter space-y-6">
+      <WorkspaceBreadcrumbs
+        items={[
+          { label: "NEXUS AI" },
+          {
+            label:
+              tabs.find(([key]) => key === tab)?.[1] ??
+              "Professional Document Studio",
+          },
+        ]}
+      />
+      <section className="flex flex-col gap-4 border-b border-[#dfdbd1] pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="eyebrow">
+            NEXUS intelligence · secure school workspace
+          </p>
+          <h1 className="mt-1 font-editorial text-[2rem] leading-none text-[#193d32]">
+            AI that works from authorized school facts.
+          </h1>
+          <p className="mt-2 text-sm text-[#69796f]">
+            Create CBC documents, ask school questions, review activity, and
+            keep generated work organized without exposing secrets or learner
+            data.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={copy} className="quiet-button">
+            <Copy size={15} />
+            Copy answer
+          </button>
+          <button onClick={() => window.print()} className="action-button">
+            <Printer size={15} />
+            Print / PDF
+          </button>
+        </div>
+      </section>
+      <nav
+        className="grid grid-cols-2 gap-2 rounded-xl border border-[#d8ded7] bg-[#fffefa] p-2 sm:grid-cols-3 lg:grid-cols-7"
+        aria-label="NEXUS AI sections"
+      >
+        {tabs.map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-bold ${tab === key ? "bg-[#1d6a57] text-white shadow-sm" : "text-[#53675d] hover:bg-[#edf2ed]"}`}
+          >
+            <Icon size={15} />
+            {label}
+          </button>
+        ))}
+      </nav>
+      {tab === "studio" && (
+        <ProfessionalDocumentStudio onHome={onHome} />
+      )}{" "}
+      {tab === "professional-documents" && <CbcProfessionalDocuments />}{" "}
+      {tab === "media" && (
+        <MediaStudio
+          mediaType={mediaType}
+          setMediaType={setMediaType}
+          prompt={mediaPrompt}
+          setPrompt={setMediaPrompt}
+          images={mediaImages}
+          imagePending={generateImage.isPending}
+          onGenerateImage={() => {
+            if (!mediaPrompt.trim())
+              return toast.error("Describe what you want to create first");
+            generateImage.mutate({ prompt: mediaPrompt.trim() });
+          }}
+          onQueueRequest={() => {
+            if (!mediaPrompt.trim())
+              return toast.error("Describe what you want to create first");
+            setMediaRequests(items =>
+              [
+                {
+                  type: mediaType,
+                  prompt: mediaPrompt.trim(),
+                  at: new Date().toLocaleString("en-KE"),
+                },
+                ...items,
+              ].slice(0, 20)
+            );
+            toast.success(
+              `${mediaType === "song" ? "Song" : mediaType === "audio" ? "Audio" : "Video"} generation request saved`
+            );
+          }}
+          requests={mediaRequests}
+        />
+      )}{" "}
+      {tab === "drive" && <NexusDriveLibrary />}{" "}
+      {tab === "assistant" && (
+        <Assistant {...{ question, setQuestion, ask, answer }} />
+      )}{" "}
+      {tab === "documents" && <Documents docs={documents.data ?? []} />}{" "}
+      {tab === "activity" && <ActivityPanel entries={activity} />}{" "}
+      {tab === "settings" && (
+        <SettingsPanel
+          {...{
+            language,
+            setLanguage,
+            difficulty,
+            setDifficulty,
+            format,
+            setFormat,
+            dailyLimit,
+            setDailyLimit,
+          }}
+        />
+      )}
+      <section className="soft-card rounded-[1.15rem] p-5">
+        <div className="flex items-center gap-2">
+          <History size={17} className="text-[#1d6a57]" />
+          <div>
+            <p className="eyebrow">M-Pesa ledger</p>
+            <h2 className="mt-1 text-lg font-bold text-[#28483f]">
+              Document payment history
+            </h2>
+          </div>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-xs">
+            <thead>
+              <tr className="border-y border-[#e7e2d7] uppercase tracking-wide text-[#718077]">
+                <th className="px-3 py-3">Date</th>
+                <th>Document</th>
+                <th>Phone</th>
+                <th>Amount</th>
+                <th>Receipt</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {transactions.data?.map(row => (
+                <tr key={row.id} className="border-b border-[#eee9df]">
+                  <td className="px-3 py-3">
+                    {new Date(row.createdAt).toLocaleString("en-KE")}
+                  </td>
+                  <td className="font-semibold text-[#28483f]">
+                    {row.documentTitle}
+                    <span className="block font-normal text-[#718077]">
+                      {row.documentType}
+                    </span>
+                  </td>
+                  <td>{row.phoneNumber ?? "—"}</td>
+                  <td>
+                    KES{" "}
+                    {Number(row.amount).toLocaleString("en-KE", {
+                      minimumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td>{row.mpesaReceipt ?? "—"}</td>
+                  <td>
+                    <span className="rounded-full bg-[#edf2ed] px-2 py-1 font-bold capitalize text-[#1d6a57]">
+                      {row.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {!transactions.isLoading && !transactions.data?.length && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-3 py-8 text-center text-[#718077]"
+                  >
+                    No M-Pesa document transactions recorded yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[.68rem] text-[#718077]">
+          This ledger is ready for authorized M-Pesa callback records; it does
+          not mark a payment as paid without a verified transaction receipt.
+        </p>
+      </section>
+    </div>
+  );
 }
-function ProfessionalDocumentStudio({ section, setSection, onHome, onSave, saving }: { section: "amal" | "teaching"; setSection: (value: "amal" | "teaching") => void; onHome?: () => void; onSave: (input: { documentType: string; title: string; grade: string; subject: string; term: string; topic: string; body: string }) => void; saving: boolean }) {
-  return <section className="space-y-4"><div className="soft-card flex flex-col gap-3 rounded-[1.15rem] p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="eyebrow">Professional Document Studio</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Choose your document workspace</h2></div><div className="flex flex-wrap gap-2" role="tablist" aria-label="Professional document workspaces"><button type="button" role="tab" aria-selected={section === "amal"} onClick={() => setSection("amal")} className={`rounded-lg px-3 py-2 text-xs font-bold ${section === "amal" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d] hover:bg-[#edf2ed]"}`}><WandSparkles size={14} className="mr-1 inline"/>Amal AI</button><button type="button" role="tab" aria-selected={section === "teaching"} onClick={() => setSection("teaching")} className={`rounded-lg px-3 py-2 text-xs font-bold ${section === "teaching" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d] hover:bg-[#edf2ed]"}`}><FileText size={14} className="mr-1 inline"/>Teaching Documents</button></div></div>{section === "amal" ? <AmalStudio onHome={onHome}/> : <TeachingDocumentsStudio onSave={onSave} saving={saving}/>}</section>;
+function ProfessionalDocumentStudio({ onHome }: { onHome?: () => void }) {
+  return <AmalStudio onHome={onHome} />;
+}
+function CbcProfessionalDocuments() {
+  return (
+    <section className="overflow-hidden rounded-[1.15rem] border border-[#cfdcd1] bg-[#173f35] shadow-[0_16px_40px_rgb(38_63_49_/_10%)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 bg-[#1d5144] px-4 py-3 text-white sm:px-5">
+        <div>
+          <p className="text-sm font-bold tracking-tight">Professional Documents</p>
+          <p className="text-[.65rem] uppercase tracking-[.14em] text-[#c6dfd1]">
+            CBC Professional Records · host-authenticated
+          </p>
+        </div>
+        <a href="/cbc-records" target="_blank" rel="noreferrer" className="quiet-button border-white/20 bg-white/10 text-white hover:bg-white/20">
+          <ExternalLink size={15} /> Open full screen
+        </a>
+      </header>
+      <iframe
+        title="NEXUS CBC Professional Documents"
+        src="/cbc-records"
+        className="h-[calc(100svh-15rem)] min-h-[48rem] w-full border-0 bg-white"
+      />
+    </section>
+  );
 }
 function AmalStudio({ onHome }: { onHome?: () => void }) {
-  const openAmal = () => window.open("https://platform.amal.education/", "_blank", "noopener,noreferrer");
-  const amalChatUrl = "https://wa.me/254116835557?text=Hello%20Amal%20Chatbot%2C%20I%20would%20like%20help%20creating%20a%20professional%20school%20document.";
+  const openAmal = () =>
+    window.open(
+      "https://platform.amal.education/",
+      "_blank",
+      "noopener,noreferrer"
+    );
+  const amalChatUrl =
+    "https://wa.me/254116835557?text=Hello%20Amal%20Chatbot%2C%20I%20would%20like%20help%20creating%20a%20professional%20school%20document.";
   const [showQr, setShowQr] = useState(false);
   const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=${encodeURIComponent(amalChatUrl)}`;
-  return <section className="amal-studio overflow-hidden rounded-[1.15rem] border border-[#cfdcd1] bg-[#173f35] shadow-[0_16px_40px_rgb(38_63_49_/_10%)]">
-    <header className="flex min-h-16 items-center gap-3 border-b border-white/15 bg-[#1d5144] px-4 py-3 text-white sm:px-5"><span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[#fffefa] p-1"><img src="/manus-storage/nexus-smis-logo_37d2287e.png" alt="Nexus-smis logo" className="h-full w-full object-contain" /></span><div><p className="text-sm font-bold tracking-tight">Nexus-smis</p><p className="text-[.65rem] uppercase tracking-[.14em] text-[#c6dfd1]">Amal AI service</p></div></header>
-    <div className="flex h-[calc(100svh-15rem)] min-h-[34rem] items-center justify-center bg-[#f7f4ed] p-6"><div className="flex w-full max-w-md flex-col items-center rounded-[1.25rem] border border-[#cfdcd1] bg-[#fffefa] p-8 text-center shadow-[0_16px_35px_rgb(38_63_49_/_10%)] sm:p-10"><span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e7f0e7] text-[#1d6a57]"><WandSparkles size={30}/></span><h2 className="mt-5 font-editorial text-3xl text-[#193d32]">NEXUS AI Document Generation</h2><div className="mt-6 flex flex-wrap items-center justify-center gap-2"><button type="button" onClick={openAmal} className="action-button"><ExternalLink size={15}/>Open Amal</button><a href={amalChatUrl} target="_blank" rel="noopener noreferrer" className="action-button bg-[#25D366] text-white hover:bg-[#1fba59]" aria-label="Chat with Amal Chatbot on WhatsApp"><MessageCircle size={15}/>Amal Chatbot</a><button type="button" onClick={() => setShowQr(value => !value)} className="quiet-button" aria-expanded={showQr} aria-controls="amal-whatsapp-qr"><QrCode size={15}/>{showQr ? "Hide QR Code" : "View QR Code"}</button></div>{showQr && <div id="amal-whatsapp-qr" className="mt-5 rounded-xl border border-[#d8ded7] bg-white p-4"><p className="text-sm font-bold text-[#28483f]">Scan to chat with Amal on WhatsApp</p><img src={qrCodeUrl} alt="QR code linking to the Amal WhatsApp Chatbot" className="mx-auto mt-3 h-60 w-60 rounded-lg border border-[#e7e2d7] p-2" loading="lazy"/><p className="mt-3 text-xs text-[#62736a]">WhatsApp: +254 116 835557</p><a href={amalChatUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex text-xs font-bold text-[#1d6a57] underline underline-offset-2">Open WhatsApp directly</a></div>}<p className="mt-4 max-w-sm text-sm leading-6 text-[#62736a]">Amal supports AI-assisted lesson planning, educational content creation, curriculum-aligned resources, and professional school document generation.</p></div></div><button type="button" onClick={onHome} className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#fffefa] px-4 py-3 text-sm font-extrabold text-[#17483b] shadow-[0_10px_25px_rgb(0_0_0_/_22%)] ring-2 ring-[#d9b15f] transition hover:-translate-y-0.5 hover:bg-[#f4f8f2] sm:right-7"><ArrowLeft size={16}/>Nexus HomeTab</button>
-  </section>;
+  return (
+    <section className="amal-studio overflow-hidden rounded-[1.15rem] border border-[#cfdcd1] bg-[#173f35] shadow-[0_16px_40px_rgb(38_63_49_/_10%)]">
+      <header className="flex min-h-16 items-center gap-3 border-b border-white/15 bg-[#1d5144] px-4 py-3 text-white sm:px-5">
+        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[#fffefa] p-1">
+          <img
+            src="/manus-storage/nexus-smis-logo_37d2287e.png"
+            alt="Nexus-smis logo"
+            className="h-full w-full object-contain"
+          />
+        </span>
+        <div>
+          <p className="text-sm font-bold tracking-tight">Nexus-smis</p>
+          <p className="text-[.65rem] uppercase tracking-[.14em] text-[#c6dfd1]">
+            Amal AI service
+          </p>
+        </div>
+      </header>
+      <div className="flex h-[calc(100svh-15rem)] min-h-[34rem] items-center justify-center bg-[#f7f4ed] p-6">
+        <div className="flex w-full max-w-md flex-col items-center rounded-[1.25rem] border border-[#cfdcd1] bg-[#fffefa] p-8 text-center shadow-[0_16px_35px_rgb(38_63_49_/_10%)] sm:p-10">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e7f0e7] text-[#1d6a57]">
+            <WandSparkles size={30} />
+          </span>
+          <h2 className="mt-5 font-editorial text-3xl text-[#193d32]">
+            NEXUS AI Document Generation
+          </h2>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" onClick={openAmal} className="action-button">
+              <ExternalLink size={15} />
+              Open Amal
+            </button>
+            <a
+              href={amalChatUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="action-button bg-[#25D366] text-white hover:bg-[#1fba59]"
+              aria-label="Chat with Amal Chatbot on WhatsApp"
+            >
+              <MessageCircle size={15} />
+              Amal Chatbot
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowQr(value => !value)}
+              className="quiet-button"
+              aria-expanded={showQr}
+              aria-controls="amal-whatsapp-qr"
+            >
+              <QrCode size={15} />
+              {showQr ? "Hide QR Code" : "View QR Code"}
+            </button>
+          </div>
+          {showQr && (
+            <div
+              id="amal-whatsapp-qr"
+              className="mt-5 rounded-xl border border-[#d8ded7] bg-white p-4"
+            >
+              <p className="text-sm font-bold text-[#28483f]">
+                Scan to chat with Amal on WhatsApp
+              </p>
+              <img
+                src={qrCodeUrl}
+                alt="QR code linking to the Amal WhatsApp Chatbot"
+                className="mx-auto mt-3 h-60 w-60 rounded-lg border border-[#e7e2d7] p-2"
+                loading="lazy"
+              />
+              <p className="mt-3 text-xs text-[#62736a]">
+                WhatsApp: +254 116 835557
+              </p>
+              <a
+                href={amalChatUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex text-xs font-bold text-[#1d6a57] underline underline-offset-2"
+              >
+                Open WhatsApp directly
+              </a>
+            </div>
+          )}
+          <p className="mt-4 max-w-sm text-sm leading-6 text-[#62736a]">
+            Amal supports AI-assisted lesson planning, educational content
+            creation, curriculum-aligned resources, and professional school
+            document generation.
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onHome}
+        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#fffefa] px-4 py-3 text-sm font-extrabold text-[#17483b] shadow-[0_10px_25px_rgb(0_0_0_/_22%)] ring-2 ring-[#d9b15f] transition hover:-translate-y-0.5 hover:bg-[#f4f8f2] sm:right-7"
+      >
+        <ArrowLeft size={16} />
+        Nexus HomeTab
+      </button>
+    </section>
+  );
 }
-function Studio(p: any) { return <section className="grid gap-6 xl:grid-cols-[1fr_.8fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Guided document</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">No prompt writing needed</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Document type"><select value={p.docType} onChange={e => p.setDocType(e.target.value)}>{types.map(x => <option key={x}>{x}</option>)}</select></Field><Field label="Subject"><select value={p.subject} onChange={e => p.setSubject(e.target.value)}>{subjects.map(x => <option key={x}>{x}</option>)}</select></Field><Field label="Grade / class"><select value={p.grade} onChange={e => p.setGrade(e.target.value)}>{[7, 8, 9].map(x => <option key={x}>Grade {x}</option>)}</select></Field><Field label="Term"><select value={p.term} onChange={e => p.setTerm(e.target.value)}>{[1, 2, 3].map(x => <option key={x}>Term {x}</option>)}</select></Field><Field label="Topic / strand" className="sm:col-span-2"><input value={p.topic} onChange={e => p.setTopic(e.target.value)} placeholder="e.g. Fractions, energy, ecosystems" /></Field><Field label="Language"><select value={p.language} onChange={e => p.setLanguage(e.target.value)}><option>English</option><option>Kiswahili</option></select></Field><Field label="Difficulty"><select value={p.difficulty} onChange={e => p.setDifficulty(e.target.value)}><option>Easy</option><option>Medium</option><option>Hard</option></select></Field><Field label="Export format"><select value={p.format} onChange={e => p.setFormat(e.target.value)}><option>Word</option><option>PDF</option></select></Field></div><button onClick={p.generate} className="action-button mt-5"><WandSparkles size={15}/>Generate document</button></article><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Safe generation</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">NEXUS guardrails</h2><ul className="mt-4 space-y-3 text-sm leading-6 text-[#53675d]"><li><ShieldCheck className="mr-2 inline text-[#1d6a57]" size={16}/>Kenyan CBC terminology and local classroom context.</li><li><ShieldCheck className="mr-2 inline text-[#1d6a57]" size={16}/>No real learner names or personal data.</li><li><ShieldCheck className="mr-2 inline text-[#1d6a57]" size={16}/>Generated work is saved as a reviewable draft.</li></ul></article></section>; }
-function Assistant(p: any) { return <section className="grid gap-6 xl:grid-cols-[.9fr_1.1fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Ask about your school</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Authorized school assistant</h2><p className="mt-2 text-xs leading-5 text-[#718077]">Answers use only data allowed by your signed-in NEXUS role. Every question is audited.</p><textarea value={p.question} onChange={e => p.setQuestion(e.target.value)} className="mt-5 min-h-32 w-full rounded-lg border border-[#d8ded7] bg-[#fbfaf5] p-3 text-sm"/><button onClick={p.ask} className="action-button mt-4"><Activity size={15}/>Ask NEXUS AI</button><div className="mt-5 flex flex-wrap gap-2">{["How many Grade 7 learners are enrolled?", "Show today's attendance", "Which learners have outstanding fees?", "Which items are below minimum stock?", "Explain how to generate a report card"].map(x => <button key={x} onClick={() => p.setQuestion(x)} className="rounded-full border border-[#d8ded7] px-3 py-2 text-xs text-[#53675d] hover:border-[#1d6a57]">{x}</button>)}</div></article><article className="soft-card rounded-[1.15rem] p-5"><div className="flex items-center justify-between"><div><p className="eyebrow">Live answer</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Verified response</h2></div>{p.answer.data && <ShieldCheck className="text-[#1d6a57]" size={20}/>}</div>{p.answer.isLoading && <p className="mt-5 text-sm text-[#718077]">Checking authorized school records…</p>}{p.answer.error && <p className="mt-5 rounded-lg bg-[#f8e8e5] p-3 text-sm text-[#9c4038]">AI access is restricted or the database is unavailable.</p>}{!p.answer.data && !p.answer.isLoading && <p className="mt-5 rounded-lg bg-[#edf2ed] p-4 text-sm text-[#53675d]">Ask a question to begin. NEXUS refuses secrets, cross-school data, and unauthorized records.</p>}{p.answer.data?.facts.map((fact: { type: string; text: string }, index: number) => <div key={`${fact.type}-${index}`} className="mt-4 rounded-lg border border-[#e7e2d7] bg-[#fbfaf5] p-4"><p className="text-[.65rem] font-bold uppercase tracking-wider text-[#1d6a57]">{fact.type}</p><p className="mt-1 text-sm leading-6 text-[#42584f]">{fact.text}</p></div>)}{p.answer.data && <p className="mt-5 text-[.65rem] text-[#87938b]">Permissions checked: {p.answer.data.permissionsChecked.length}. Based on persisted NEXUS records.</p>}</article></section>; }
-function Documents({ docs }: { docs: Doc[] }) { const doc = docs[0]; return <section className="grid gap-6 xl:grid-cols-[.8fr_1.2fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">My AI documents</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Saved drafts</h2><div className="mt-4 space-y-2">{docs.map(item => <div key={item.id} className="rounded-lg border border-[#e7e2d7] p-3 text-xs"><b className="text-[#28483f]">{item.title}</b><p className="mt-1 text-[#718077]">{item.documentType ?? item.type ?? "Document"} · {new Date(item.createdAt).toLocaleString("en-KE")}</p></div>)}{!docs.length && <p className="text-sm text-[#718077]">No documents yet. Open Document Studio to create one.</p>}</div></article><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Document preview</p>{doc ? <div className="rounded-lg border border-[#d8ded7] bg-white p-5 text-[#17231f]"><h2 className="font-editorial text-2xl">{doc.title}</h2><p className="mt-2 text-xs text-[#65736d]">{doc.grade} · {doc.term} · {doc.subject}</p><pre className="mt-5 whitespace-pre-wrap font-sans text-sm leading-7">{doc.body}</pre><button onClick={() => window.print()} className="quiet-button mt-5"><Printer size={15}/>Print document</button></div> : <p className="rounded-lg bg-[#edf2ed] p-4 text-sm text-[#53675d]">Create a document to preview it.</p>}</article></section>; }
-function ActivityPanel({ entries }: { entries: Array<{ question: string; at: string }> }) { return <section className="grid gap-6 xl:grid-cols-[.8fr_1.2fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Usage today</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">AI activity</h2><p className="mt-4 text-sm text-[#53675d]">Questions submitted in this session: <b>{entries.length}</b></p><div className="mt-4 rounded-lg bg-[#edf2ed] p-4 text-xs leading-5 text-[#53675d]">The backend records authorized AI queries in the NEXUS audit log. This panel keeps a local session summary for visibility.</div></article><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Session audit trail</p><div className="mt-4 divide-y divide-[#eee9df]">{entries.map((entry, index) => <div key={`${entry.at}-${index}`} className="py-3 text-xs"><div className="flex justify-between gap-3"><b className="text-[#28483f]">{entry.question}</b><span className="text-[#87938b]">{entry.at}</span></div><p className="mt-1 text-[#1d6a57]">Submitted to authorized NEXUS gateway</p></div>)}{!entries.length && <p className="text-sm text-[#718077]">No AI questions submitted in this session.</p>}</div></article></section>; }
-function SettingsPanel(p: any) { return <section className="grid gap-6 xl:grid-cols-[1fr_.8fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">AI settings</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Personal generation preferences</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Default language"><select value={p.language} onChange={e => p.setLanguage(e.target.value)}><option>English</option><option>Kiswahili</option></select></Field><Field label="Default difficulty"><select value={p.difficulty} onChange={e => p.setDifficulty(e.target.value)}><option>Easy</option><option>Medium</option><option>Hard</option></select></Field><Field label="Export format"><select value={p.format} onChange={e => p.setFormat(e.target.value)}><option>Word</option><option>PDF</option></select></Field><Field label="Daily request reminder"><input type="number" min="1" max="100" value={p.dailyLimit} onChange={e => p.setDailyLimit(e.target.value)}/></Field></div><button onClick={() => toast.success("AI preferences saved for this session")} className="action-button mt-5"><Save size={15}/>Save preferences</button></article><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Security</p><h2 className="mt-1 text-lg font-bold text-[#28483f]">Protected by NEXUS IAM</h2><p className="mt-3 text-sm leading-6 text-[#53675d]">AI access is permission-checked on the server. Provider secrets never appear in this browser, and the assistant does not reveal passwords, tokens, private keys, or cross-school records.</p></article></section>; }
-function Field({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) { return <label className={`text-xs font-bold text-[#53675d] ${className}`}>{label}<div className="mt-2">{children}</div></label>; }
-
-type TeachingTableRow = { wk: string; lsn: string; strand: string; subStrand: string; outcome: string; experiences: string; inquiry: string; resources: string; assessment: string; refl: string };
-
-const KICD_CURRICULUM_URL = "https://kicd.ac.ke/cbc-materials/curriculum-designs/";
-const academicYears = Array.from({ length: 5 }, (_, index) => String(new Date().getFullYear() + index));
-const weekOptions = Array.from({ length: 12 }, (_, index) => `Week ${index + 1}`);
-const lessonCounts = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const timeOptions = Array.from({ length: 25 }, (_, index) => `${String(7 + Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`);
-
-function TeachingDocumentsStudio({ onSave, saving }: { onSave: (input: { documentType: string; title: string; grade: string; subject: string; term: string; topic: string; body: string }) => void; saving: boolean }) {
-  const utils = trpc.useUtils();
-  const effectivePermissions = trpc.smis.users.effectivePermissions.useQuery();
-  const isSuperAdmin = effectivePermissions.data?.includes("*") || effectivePermissions.data?.includes("administration.manage_permissions") || false;
-  const [kind, setKind] = useState("Lesson Plan");
-  const [grade, setGrade] = useState("Grade 7");
-  const [subject, setSubject] = useState("Mathematics");
-  const [term, setTerm] = useState("Term 1");
-  const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [topic, setTopic] = useState("");
-  const [teacher, setTeacher] = useState("");
-  const [duration, setDuration] = useState("40");
-  const [startTime, setStartTime] = useState("08:00");
-  const [endTime, setEndTime] = useState("08:40");
-  const [classRoll, setClassRoll] = useState("");
-  const [lessonVenue, setLessonVenue] = useState("Classroom");
-  const [questionCount, setQuestionCount] = useState("5");
-  const [weeks, setWeeks] = useState("12");
-  const [halfTermWeek, setHalfTermWeek] = useState("");
-  const [lessonsPerWeek, setLessonsPerWeek] = useState("5");
-  const [assessmentType, setAssessmentType] = useState("Class Exercise");
-  const [recordWeek, setRecordWeek] = useState("Week 1");
-  const [journalFocus, setJournalFocus] = useState("Lesson reflection");
-  const [draft, setDraft] = useState("");
-  const [schemeRows, setSchemeRows] = useState<TeachingTableRow[]>([]);
-  const [lessonRows, setLessonRows] = useState<Array<[string, string]>>([]);
-  const [saved, setSaved] = useState(false);
-  const [retryAvailable, setRetryAvailable] = useState(false);
-  const [curriculumSource, setCurriculumSource] = useState<{ sourceDocument: string; readerUrl: string; version: string; message: string; status: "verified" | "upload_required"; content?: string | null } | null>(null);
-  const curriculumLookup = trpc.smis.ai.curriculumLookup.useMutation();
-  const curriculumUpload = trpc.smis.ai.curriculumUpload.useMutation({ onSuccess: result => { toast.success(`Imported ${result.imported.length} curriculum file${result.imported.length === 1 ? "" : "s"}`); void utils.smis.ai.curriculumCache.invalidate(); }, onError: error => toast.error(error.message.replaceAll("_", " ")) });
-  const curriculumCache = trpc.smis.ai.curriculumCache.useQuery();
-  const documentTypes = ["Scheme of Work", "Lesson Plan", "Assignment", "Assessment", "Record of Work", "Professional Journal"];
-
-  const header = () => `School: Current NEXUS school\nTeacher: ${teacher.trim() || "________________"}\nAcademic year: ${year}\nTerm: ${term}\nGrade: ${grade}\nLearning area: ${subject}\nClass roll / learner count: ${classRoll.trim() || "________________"}\nLesson time: ${startTime}–${endTime}\nVenue: ${lessonVenue}\n${kind === "Scheme of Work" ? `Planning period: ${weeks} · ${lessonsPerWeek} lessons per week · ${halfTermWeek}` : ""}${kind === "Assessment" || kind === "Assignment" ? `\nAssessment format: ${assessmentType} · ${questionCount} questions` : ""}${kind === "Record of Work" ? `\nRecord period: ${recordWeek}` : ""}${kind === "Professional Journal" ? `\nJournal focus: ${journalFocus}` : ""}`;
-  const clean = (value: string) => value.replace(/\s+/g, " ").trim();
-  const makeSchemeRows = (verifiedText = ""): TeachingTableRow[] => {
-    const totalLessons = Math.min((Number(weeks) || 1) * (Number(lessonsPerWeek) || 1), 48);
-    const excerpts = verifiedText.split(/(?<=[.!?])\s+/).map(clean).filter(Boolean).slice(0, totalLessons);
-    if (excerpts.length) return excerpts.map((excerpt, i) => ({
-      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: `Verified KICD source excerpt · ${halfTermWeek}`, subStrand: "See source text",
-      outcome: excerpt, experiences: "Teacher to select learning experiences from the approved design and record the actual classroom evidence.", inquiry: "What evidence from the approved design should learners explore?", resources: "Authorised curriculum design and approved school resources.", assessment: "Assess against the specific outcome in the approved design.", refl: ""
-    }));
-    const focus = clean(topic) || `${subject} learning progression`;
-    return Array.from({ length: totalLessons }, (_, i) => ({
-      wk: String(Math.floor(i / (Number(lessonsPerWeek) || 1)) + 1), lsn: String((i % (Number(lessonsPerWeek) || 1)) + 1), strand: focus, subStrand: "__________________",
-      outcome: `By the end of the lesson, the learner should be able to: define, explain, demonstrate and apply key ideas from ${focus}.`,
-      experiences: "In groups or pairs, learners are guided to brainstorm prior knowledge, use approved digital or print resources, discuss the concept, practise the skill and present their work.",
-      inquiry: `How can we explain and apply ${focus}?`, resources: "Learner's Book. Lesson notes. Charts. Digital devices. Locally available materials.",
-      assessment: "Observation. Oral questions. Written task. Checklists. Assessment rubric.", refl: ""
-    }));
-  };
-  const makeLessonRows = (): Array<[string, string]> => {
-    const focus = clean(topic) || `${subject} learning progression`;
-    return [
-      ["Lesson identification", `${subject} · ${grade} · ${term} · ${year} · ${duration} minutes · ${startTime}–${endTime}`],
-      ["Class roll / learner count", classRoll.trim() || "________________"],
-      ["Lesson venue", lessonVenue],
-      ["Strand / sub-strand", `${focus} / __________________`],
-      ["Lesson learning outcome", `By the end of the lesson, the learner should be able to define, explain, demonstrate and apply key ideas from ${focus}.`],
-      ["Key inquiry question", `How can we explain and apply ${focus}?`],
-      ["Learning experiences", "In groups or pairs, learners brainstorm prior knowledge, use approved digital or print resources, discuss the concept, practise the skill and present their work."],
-      ["Learning resources", "Learner's Book. Lesson notes. Charts. Digital devices. Locally available materials."],
-      ["Introduction", "Link the lesson to prior learning, state the learning outcome and agree on success criteria."],
-      ["Development", "Teacher models the concept; learners explore in pairs or groups; the teacher observes, questions and gives feedback."],
-      ["Assessment", "Observation. Oral questions. Written task. Checklists. Assessment rubric."],
-      ["Conclusion and reflection", "Learners share the key idea and one question. Teacher records evidence and identifies follow-up support."],
-      ["Teacher confirmation", "Draft for review. Confirm the lesson only after checking it against the approved KICD curriculum design and the actual lesson delivered."]
-    ];
-  };
-  const validateRequirements = () => {
-    if (!teacher.trim()) return "Select or enter the responsible teacher.";
-    if (!classRoll.trim()) return "Enter the class roll or learner count.";
-    if (startTime >= endTime) return "Ending time must be later than starting time.";
-    if (kind !== "Scheme of Work" && !topic.trim()) return "Enter the topic or strand for this document.";
-    if (kind === "Scheme of Work" && (!weeks || !lessonsPerWeek || !halfTermWeek)) return "Choose the planning period, half-term week, and lessons per week.";
-    if ((kind === "Assignment" || kind === "Assessment") && !assessmentType) return "Choose the assessment format.";
-    if (kind === "Record of Work" && !recordWeek) return "Choose the record week.";
-    if (kind === "Professional Journal" && !journalFocus) return "Choose the journal focus.";
-    return null;
-  };
-  const buildDraft = async () => {
-    const validationError = validateRequirements();
-    if (validationError) return toast.error(validationError);
-    setRetryAvailable(false);
-    try {
-      const lookup = await curriculumLookup.mutateAsync({ grade, subject, query: topic.trim() || undefined });
-      setCurriculumSource(lookup);
-      if (lookup.status !== "verified") {
-        reset();
-        setCurriculumSource(lookup);
-        return;
-      }
-      setSaved(false);
-      if (kind === "Scheme of Work") {
-        const rows = makeSchemeRows(lookup.content ?? ""); setSchemeRows(rows); setLessonRows([]);
-        setDraft(JSON.stringify({ format: "KICD-reference-table", source: KICD_CURRICULUM_URL, halfTermWeek, lessonsPerWeek, header: header(), columns: ["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"], rows }, null, 2));
-      } else if (kind === "Lesson Plan") {
-        const rows = makeLessonRows(); setLessonRows(rows); setSchemeRows([]);
-        setDraft(`${header()}\n\nCBC LESSON PLAN\n\n${rows.map(([label, value]) => `${label.toUpperCase()}\n${value}`).join("\n\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nSource note: The excerpt above is from the authorised curriculum upload. Confirm the selected outcome and actual classroom evidence before use.`);
-      } else {
-        setSchemeRows([]); setLessonRows([]);
-        const focus = clean(topic);
-        const body = `${header()}\n\n${kind.toUpperCase()}\nTopic: ${focus}\n\n${Array.from({ length: Math.min(Number(questionCount) || 5, 20) }, (_, i) => `${i + 1}. Use the verified curriculum source excerpt below to set a question or task for ${focus}. (2 marks)`).join("\n")}\n\nVERIFIED KICD SOURCE EXCERPT\n${(lookup.content ?? "").slice(0, 6000)}\n\nTeacher marking guidance\nAward credit only for responses aligned with the approved curriculum design and the intended learning outcome.\n\nSource note: This draft includes indexed authorised source text; review it before use.`;
-        setDraft(body);
-      }
-      setRetryAvailable(false);
-      toast.success("Verified KICD-grounded document prepared");
-    } catch {
-      reset();
-      setRetryAvailable(true);
-      setCurriculumSource({ sourceDocument: "Automatic KICD check unavailable", readerUrl: KICD_CURRICULUM_URL, version: "", message: "NEXUS could not complete its automatic KICD curriculum check. Retry generation or ask a Super Admin to upload the matching authorised design; NEXUS will not invent curriculum content.", status: "upload_required" });
-    }
-  };
-  const save = () => {
-    if (!draft) return toast.error("Generate a draft first");
-    onSave({ documentType: kind, title: `${kind} – ${subject} ${grade} – ${topic.trim() || "Learning progression"}`, grade, subject, term, topic: topic.trim() || `${subject} learning progression`, body: draft });
-    setSaved(true);
-  };
-  const reset = () => { setDraft(""); setSchemeRows([]); setLessonRows([]); setSaved(false); setRetryAvailable(false); };
-  const uploadArchive = (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".zip")) return toast.error("Select the curriculum designs ZIP file");
-    const reader = new FileReader();
-    reader.onload = () => { const base64 = String(reader.result ?? ""); curriculumUpload.mutate({ fileName: file.name, mimeType: file.type || "application/zip", base64 }); };
-    reader.onerror = () => toast.error("The curriculum ZIP could not be read");
-    reader.readAsDataURL(file);
-  };
-  return <section className="space-y-5">
-    <div className="overflow-hidden rounded-[1.15rem] bg-[#173f35] p-5 text-white shadow-[0_16px_40px_rgb(38_63_49_/_12%)] sm:p-7"><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><p className="eyebrow text-[#e7bd6d]">NEXUS AI · teaching documents</p><h2 className="mt-1 font-editorial text-3xl">KICD-reference tables for CBC planning.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e2d8]">The scheme layout follows the uploaded Grade 9 reference: a dense, wrapped 10-column table. Lesson plans use the same source-aligned content in a reviewable two-column table.</p></div><a href={KICD_CURRICULUM_URL} target="_blank" rel="noreferrer" className="rounded-full border border-[#e7bd6d]/50 px-3 py-2 text-[.65rem] font-bold text-[#f4d58f] hover:bg-white/10">Open official KICD source ↗</a></div></div>
-    <div className="rounded-xl border border-[#e5d9b8] bg-[#fff9e9] px-4 py-3 text-xs leading-5 text-[#6f5b2e]"><strong>Source and review:</strong> NEXUS checks your school-scoped indexed Google Drive curriculum first, then the authorised KICD curriculum cache. It will not invent strands, outcomes, or CBC content when neither verified source is available. Connect and sync Drive or upload an authorised curriculum design before generation.</div>
-    <div className="soft-card rounded-xl p-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="eyebrow">Authorised curriculum library</p><h3 className="mt-1 font-bold text-[#28483f]">Super Admin curriculum library</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-[#718077]">The original ZIP is retained in school-scoped storage for migration, while supported files inside it are indexed for matching grade and learning area.</p></div>{isSuperAdmin ? <label className="action-button cursor-pointer"><Upload size={15}/>{curriculumUpload.isPending ? "Indexing…" : "Choose ZIP"}<input type="file" accept=".zip,application/zip" className="sr-only" disabled={curriculumUpload.isPending} onChange={event => { const file = event.target.files?.[0]; if (file) uploadArchive(file); event.currentTarget.value = ""; }}/></label> : <span className="rounded-full bg-[#f8e8e5] px-3 py-2 text-xs font-bold text-[#8b3f35]">Super Admin only</span>}</div>{curriculumCache.data && curriculumCache.data.length > 0 && <div className="mt-3 rounded-lg bg-[#edf8ef] px-3 py-2 text-xs text-[#255b38]"><p><strong>{curriculumCache.data.length}</strong> indexed source file{curriculumCache.data.length === 1 ? "" : "s"} available in this school cache. The cache and original ZIP remain linked by archive metadata for migration.</p><div className="mt-2 flex flex-wrap gap-2">{curriculumCache.data.slice(0, 8).map(item => <span key={item.id} className="rounded-full bg-white/80 px-2 py-1 text-[.68rem] font-semibold">{item.grade || "Unmapped grade"} · {item.learningArea || "Unmapped area"} · {item.relativePath}</span>)}{curriculumCache.data[0]?.archiveStorageUrl && <a className="font-bold underline" href={curriculumCache.data[0].archiveStorageUrl} target="_blank" rel="noreferrer">Download original ZIP for migration</a>}</div></div>}</div>
-    {curriculumSource && <div className={`rounded-xl border px-4 py-3 text-xs leading-5 ${curriculumSource.status === "verified" ? "border-[#b9d8c2] bg-[#edf8ef] text-[#255b38]" : "border-[#e5c7c0] bg-[#fff1ee] text-[#8b3f35]"}`}><strong>{curriculumSource.status === "verified" ? "Verified curriculum source" : "Authorised upload required"}:</strong> {curriculumSource.sourceDocument} · {curriculumSource.version}. <a href={curriculumSource.readerUrl} target="_blank" rel="noreferrer" className="font-bold underline">Open KICD reader</a><span className="block mt-1">{curriculumSource.message}</span>{retryAvailable && <button type="button" onClick={() => void buildDraft()} disabled={curriculumLookup.isPending} className="quiet-button mt-3 disabled:opacity-60">{curriculumLookup.isPending ? "Retrying…" : "Retry curriculum lookup"}</button>}</div>}
-    <div className="grid gap-5 xl:grid-cols-[.75fr_1.25fr]"><article className="soft-card rounded-[1.15rem] p-5"><p className="eyebrow">Document builder</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Choose a teaching workflow</h2><div className="mt-5 grid gap-3 sm:grid-cols-2"><Field label="Document type"><select value={kind} onChange={e => { setKind(e.target.value); reset(); }}>{documentTypes.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Grade / class"><select value={grade} onChange={e => setGrade(e.target.value)}>{teachingGrades.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Learning area"><select value={subject} onChange={e => setSubject(e.target.value)}>{subjects.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Term"><select value={term} onChange={e => setTerm(e.target.value)}>{[1,2,3].map(item => <option key={item}>Term {item}</option>)}</select></Field><Field label="Academic year"><select value={year} onChange={e => setYear(e.target.value)}>{academicYears.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Responsible teacher"><input value={teacher} onChange={e => setTeacher(e.target.value)} placeholder="Enter teacher name" required /></Field><Field label={`Topic / strand${kind === "Scheme of Work" ? " (optional)" : ""}`} className="sm:col-span-2"><input value={topic} onChange={e => setTopic(e.target.value)} placeholder={kind === "Scheme of Work" ? "Optional: strand or learning progression" : "e.g. Structure of the atom"} required={kind !== "Scheme of Work"} /></Field><Field label="Class roll / learner count"><input value={classRoll} onChange={e => setClassRoll(e.target.value)} inputMode="numeric" placeholder="e.g. 42" required /></Field><Field label="Lesson venue"><select value={lessonVenue} onChange={e => setLessonVenue(e.target.value)}>{["Classroom", "Laboratory", "Library", "Field", "Workshop", "ICT room"].map(item => <option key={item}>{item}</option>)}</select></Field>{(kind === "Lesson Plan" || kind === "Record of Work") && <><Field label="Starting time"><select value={startTime} onChange={e => setStartTime(e.target.value)}>{timeOptions.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Ending time"><select value={endTime} onChange={e => setEndTime(e.target.value)}>{timeOptions.map(item => <option key={item}>{item}</option>)}</select></Field></>}{kind === "Lesson Plan" && <Field label="Duration (minutes)"><select value={duration} onChange={e => setDuration(e.target.value)}>{["20", "30", "40", "50", "60", "80"].map(item => <option key={item}>{item}</option>)}</select></Field>}{(kind === "Assignment" || kind === "Assessment") && <><Field label="Assessment format"><select value={assessmentType} onChange={e => setAssessmentType(e.target.value)}>{["Class Exercise", "Homework", "Quiz", "Test", "Project", "Practical"].map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Number of questions"><select value={questionCount} onChange={e => setQuestionCount(e.target.value)}>{["5", "10", "15", "20"].map(item => <option key={item}>{item}</option>)}</select></Field></>}{kind === "Record of Work" && <Field label="Record week"><select value={recordWeek} onChange={e => setRecordWeek(e.target.value)}>{weekOptions.map(item => <option key={item}>{item}</option>)}</select></Field>}{kind === "Professional Journal" && <Field label="Journal focus"><select value={journalFocus} onChange={e => setJournalFocus(e.target.value)}>{["Lesson reflection", "Learner participation", "Assessment evidence", "Differentiation", "Resources and classroom management"].map(item => <option key={item}>{item}</option>)}</select></Field>}{kind === "Scheme of Work" && <><Field label="Number of weeks"><select value={weeks} onChange={e => setWeeks(e.target.value)}>{["4", "5", "6", "8", "10", "12"].map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Half-term week"><select value={halfTermWeek} onChange={e => setHalfTermWeek(e.target.value)}><option value="" disabled>Choose half-term week</option>{weekOptions.map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Lessons per week"><select value={lessonsPerWeek} onChange={e => setLessonsPerWeek(e.target.value)}>{lessonCounts.map(item => <option key={item}>{item}</option>)}</select></Field></>}</div><div className="mt-5 flex flex-wrap gap-2"><button type="button" disabled={curriculumLookup.isPending} onClick={() => void buildDraft()} className="action-button disabled:opacity-60"><WandSparkles size={15}/>{curriculumLookup.isPending ? "Generating…" : "Generate"}</button><button type="button" onClick={reset} className="quiet-button">Clear</button></div></article>
-      <article className="soft-card min-w-0 rounded-[1.15rem] p-5"><div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Review and save</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">{draft ? `${kind} · table preview` : "No draft yet"}</h2></div>{saved && <span className="rounded-full bg-[#e7f0e7] px-3 py-1 text-xs font-bold text-[#1d6a57]">Saved</span>}</div>{kind === "Scheme of Work" && schemeRows.length > 0 ? <div className="mt-4 overflow-auto rounded-lg border border-[#aeb9ad]"><table className="min-w-[1500px] border-collapse text-[10px] leading-4"><thead className="bg-[#edf2ed]"><tr>{["WK", "LSN", "Strand", "Sub-strand", "Lesson Learning Outcome", "Learning Experiences", "Key Inquiry Question", "Learning Resources", "Assessment", "Refl"].map(c => <th key={c} className="border border-[#aeb9ad] px-2 py-2 text-left font-bold text-[#28483f]">{c}</th>)}</tr></thead><tbody>{schemeRows.map((row, i) => <tr key={`${row.wk}-${row.lsn}-${i}`}><td className="border border-[#c8d0c7] p-2">{row.wk}</td><td className="border border-[#c8d0c7] p-2">{row.lsn}</td><td className="border border-[#c8d0c7] p-2">{row.strand}</td><td className="border border-[#c8d0c7] p-2">{row.subStrand}</td><td className="border border-[#c8d0c7] p-2">{row.outcome}</td><td className="border border-[#c8d0c7] p-2">{row.experiences}</td><td className="border border-[#c8d0c7] p-2">{row.inquiry}</td><td className="border border-[#c8d0c7] p-2">{row.resources}</td><td className="border border-[#c8d0c7] p-2">{row.assessment}</td><td className="border border-[#c8d0c7] p-2">{row.refl}</td></tr>)}</tbody></table></div> : kind === "Lesson Plan" && lessonRows.length > 0 ? <div className="mt-4 space-y-5 rounded-lg border border-[#e4e0d6] bg-[#fffefa] p-5 text-sm leading-6">{lessonRows.map(([label, value]) => <section key={label}><h3 className="mb-1 text-xs font-bold uppercase tracking-[.08em] text-[#1d6a57]">{label}</h3><p className="whitespace-pre-wrap text-[#3f5148]">{value}</p></section>)}</div> : <textarea value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} placeholder="Your editable teaching document will appear here." className="mt-4 min-h-[30rem] w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-4 font-mono text-xs leading-5 outline-none focus:border-[#1d6a57]" />}{draft && (schemeRows.length > 0 || lessonRows.length > 0) && <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-[#1d6a57]">View/edit serialized saved draft</summary><textarea value={draft} onChange={e => { setDraft(e.target.value); setSaved(false); }} className="mt-2 min-h-40 w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-3 font-mono text-[10px] leading-4" /></details>}<div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={curriculumLookup.isPending || saving || !draft} onClick={save} className="action-button disabled:opacity-50"><Save size={15}/>{saving ? "Saving…" : "Save to My AI Documents"}</button><button type="button" disabled={curriculumLookup.isPending} onClick={() => void buildDraft()} className="quiet-button disabled:opacity-50"><WandSparkles size={15}/>{curriculumLookup.isPending ? "Checking KICD…" : "Check KICD source again"}</button><button type="button" disabled={!draft} onClick={() => window.print()} className="quiet-button disabled:opacity-50"><Printer size={15}/>Print / PDF</button></div></article></div>
-  </section>;
+function Assistant(p: any) {
+  return (
+    <section className="grid gap-6 xl:grid-cols-[.9fr_1.1fr]">
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">Ask about your school</p>
+        <h2 className="mt-1 text-lg font-bold text-[#28483f]">
+          Authorized school assistant
+        </h2>
+        <p className="mt-2 text-xs leading-5 text-[#718077]">
+          Answers use only data allowed by your signed-in NEXUS role. Every
+          question is audited.
+        </p>
+        <textarea
+          value={p.question}
+          onChange={e => p.setQuestion(e.target.value)}
+          className="mt-5 min-h-32 w-full rounded-lg border border-[#d8ded7] bg-[#fbfaf5] p-3 text-sm"
+        />
+        <button onClick={p.ask} className="action-button mt-4">
+          <Activity size={15} />
+          Ask NEXUS AI
+        </button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          {[
+            "How many Grade 7 learners are enrolled?",
+            "Show today's attendance",
+            "Which learners have outstanding fees?",
+            "Which items are below minimum stock?",
+            "Explain how to generate a report card",
+          ].map(x => (
+            <button
+              key={x}
+              onClick={() => p.setQuestion(x)}
+              className="rounded-full border border-[#d8ded7] px-3 py-2 text-xs text-[#53675d] hover:border-[#1d6a57]"
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+      </article>
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="eyebrow">Live answer</p>
+            <h2 className="mt-1 text-lg font-bold text-[#28483f]">
+              Verified response
+            </h2>
+          </div>
+          {p.answer.data && (
+            <ShieldCheck className="text-[#1d6a57]" size={20} />
+          )}
+        </div>
+        {p.answer.isLoading && (
+          <p className="mt-5 text-sm text-[#718077]">
+            Checking authorized school records…
+          </p>
+        )}
+        {p.answer.error && (
+          <p className="mt-5 rounded-lg bg-[#f8e8e5] p-3 text-sm text-[#9c4038]">
+            AI access is restricted or the database is unavailable.
+          </p>
+        )}
+        {!p.answer.data && !p.answer.isLoading && (
+          <p className="mt-5 rounded-lg bg-[#edf2ed] p-4 text-sm text-[#53675d]">
+            Ask a question to begin. NEXUS refuses secrets, cross-school data,
+            and unauthorized records.
+          </p>
+        )}
+        {p.answer.data?.facts.map(
+          (fact: { type: string; text: string }, index: number) => (
+            <div
+              key={`${fact.type}-${index}`}
+              className="mt-4 rounded-lg border border-[#e7e2d7] bg-[#fbfaf5] p-4"
+            >
+              <p className="text-[.65rem] font-bold uppercase tracking-wider text-[#1d6a57]">
+                {fact.type}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-[#42584f]">
+                {fact.text}
+              </p>
+            </div>
+          )
+        )}
+        {p.answer.data && (
+          <p className="mt-5 text-[.65rem] text-[#87938b]">
+            Permissions checked: {p.answer.data.permissionsChecked.length}.
+            Based on persisted NEXUS records.
+          </p>
+        )}
+      </article>
+    </section>
+  );
+}
+function Documents({ docs }: { docs: Doc[] }) {
+  const doc = docs[0];
+  return (
+    <section className="grid gap-6 xl:grid-cols-[.8fr_1.2fr]">
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">My AI documents</p>
+        <h2 className="mt-1 text-lg font-bold text-[#28483f]">Saved drafts</h2>
+        <div className="mt-4 space-y-2">
+          {docs.map(item => (
+            <div
+              key={item.id}
+              className="rounded-lg border border-[#e7e2d7] p-3 text-xs"
+            >
+              <b className="text-[#28483f]">{item.title}</b>
+              <p className="mt-1 text-[#718077]">
+                {item.documentType ?? item.type ?? "Document"} ·{" "}
+                {new Date(item.createdAt).toLocaleString("en-KE")}
+              </p>
+            </div>
+          ))}
+          {!docs.length && (
+            <p className="text-sm text-[#718077]">
+              No documents yet. Open Document Studio to create one.
+            </p>
+          )}
+        </div>
+      </article>
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">Document preview</p>
+        {doc ? (
+          <div className="rounded-lg border border-[#d8ded7] bg-white p-5 text-[#17231f]">
+            <h2 className="font-editorial text-2xl">{doc.title}</h2>
+            <p className="mt-2 text-xs text-[#65736d]">
+              {doc.grade} · {doc.term} · {doc.subject}
+            </p>
+            <pre className="mt-5 whitespace-pre-wrap font-sans text-sm leading-7">
+              {doc.body}
+            </pre>
+            <button
+              onClick={() => window.print()}
+              className="quiet-button mt-5"
+            >
+              <Printer size={15} />
+              Print document
+            </button>
+          </div>
+        ) : (
+          <p className="rounded-lg bg-[#edf2ed] p-4 text-sm text-[#53675d]">
+            Create a document to preview it.
+          </p>
+        )}
+      </article>
+    </section>
+  );
+}
+function ActivityPanel({
+  entries,
+}: {
+  entries: Array<{ question: string; at: string }>;
+}) {
+  return (
+    <section className="grid gap-6 xl:grid-cols-[.8fr_1.2fr]">
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">Usage today</p>
+        <h2 className="mt-1 text-lg font-bold text-[#28483f]">AI activity</h2>
+        <p className="mt-4 text-sm text-[#53675d]">
+          Questions submitted in this session: <b>{entries.length}</b>
+        </p>
+        <div className="mt-4 rounded-lg bg-[#edf2ed] p-4 text-xs leading-5 text-[#53675d]">
+          The backend records authorized AI queries in the NEXUS audit log. This
+          panel keeps a local session summary for visibility.
+        </div>
+      </article>
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">Session audit trail</p>
+        <div className="mt-4 divide-y divide-[#eee9df]">
+          {entries.map((entry, index) => (
+            <div key={`${entry.at}-${index}`} className="py-3 text-xs">
+              <div className="flex justify-between gap-3">
+                <b className="text-[#28483f]">{entry.question}</b>
+                <span className="text-[#87938b]">{entry.at}</span>
+              </div>
+              <p className="mt-1 text-[#1d6a57]">
+                Submitted to authorized NEXUS gateway
+              </p>
+            </div>
+          ))}
+          {!entries.length && (
+            <p className="text-sm text-[#718077]">
+              No AI questions submitted in this session.
+            </p>
+          )}
+        </div>
+      </article>
+    </section>
+  );
+}
+function SettingsPanel(p: any) {
+  return (
+    <section className="grid gap-6 xl:grid-cols-[1fr_.8fr]">
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">AI settings</p>
+        <h2 className="mt-1 text-lg font-bold text-[#28483f]">
+          Personal generation preferences
+        </h2>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <Field label="Default language">
+            <select
+              value={p.language}
+              onChange={e => p.setLanguage(e.target.value)}
+            >
+              <option>English</option>
+              <option>Kiswahili</option>
+            </select>
+          </Field>
+          <Field label="Default difficulty">
+            <select
+              value={p.difficulty}
+              onChange={e => p.setDifficulty(e.target.value)}
+            >
+              <option>Easy</option>
+              <option>Medium</option>
+              <option>Hard</option>
+            </select>
+          </Field>
+          <Field label="Export format">
+            <select
+              value={p.format}
+              onChange={e => p.setFormat(e.target.value)}
+            >
+              <option>Word</option>
+              <option>PDF</option>
+            </select>
+          </Field>
+          <Field label="Daily request reminder">
+            <input
+              type="number"
+              min="1"
+              max="100"
+              value={p.dailyLimit}
+              onChange={e => p.setDailyLimit(e.target.value)}
+            />
+          </Field>
+        </div>
+        <button
+          onClick={() => toast.success("AI preferences saved for this session")}
+          className="action-button mt-5"
+        >
+          <Save size={15} />
+          Save preferences
+        </button>
+      </article>
+      <article className="soft-card rounded-[1.15rem] p-5">
+        <p className="eyebrow">Security</p>
+        <h2 className="mt-1 text-lg font-bold text-[#28483f]">
+          Protected by NEXUS IAM
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-[#53675d]">
+          AI access is permission-checked on the server. Provider secrets never
+          appear in this browser, and the assistant does not reveal passwords,
+          tokens, private keys, or cross-school records.
+        </p>
+      </article>
+    </section>
+  );
+}
+function Field({
+  label,
+  children,
+  className = "",
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const required = !label.includes("optional");
+  return (
+    <label className={`text-xs font-bold text-[#53675d] ${className}`}>
+      <span>
+        {label}
+        {required && (
+          <span className="ml-1 text-[#b0443b]" aria-label="Required">
+            *
+          </span>
+        )}
+      </span>
+      <div className="mt-2">{children}</div>
+    </label>
+  );
 }
 
-function MediaStudio({ mediaType, setMediaType, prompt, setPrompt, images, imagePending, onGenerateImage, onQueueRequest, requests }: { mediaType: "image" | "song" | "audio" | "video"; setMediaType: (value: "image" | "song" | "audio" | "video") => void; prompt: string; setPrompt: (value: string) => void; images: Array<{ id: string; url: string; prompt: string; createdAt: string }>; imagePending: boolean; onGenerateImage: () => void; onQueueRequest: () => void; requests: Array<{ type: string; prompt: string; at: string }> }) {
-  const modes = [{ key: "image" as const, label: "Images", icon: ImageIcon, hint: "Illustrations, posters, lesson visuals, and school artwork" }, { key: "song" as const, label: "Songs", icon: Music2, hint: "Original songs, jingles, background music, and school anthems" }, { key: "audio" as const, label: "Voice & audio", icon: Mic2, hint: "Narration, announcements, voice-overs, and spoken learning content" }, { key: "video" as const, label: "Video", icon: Video, hint: "Short explainers, lesson clips, promos, and visual stories" }];
+function MediaStudio({
+  mediaType,
+  setMediaType,
+  prompt,
+  setPrompt,
+  images,
+  imagePending,
+  onGenerateImage,
+  onQueueRequest,
+  requests,
+}: {
+  mediaType: "image" | "song" | "audio" | "video";
+  setMediaType: (value: "image" | "song" | "audio" | "video") => void;
+  prompt: string;
+  setPrompt: (value: string) => void;
+  images: Array<{ id: string; url: string; prompt: string; createdAt: string }>;
+  imagePending: boolean;
+  onGenerateImage: () => void;
+  onQueueRequest: () => void;
+  requests: Array<{ type: string; prompt: string; at: string }>;
+}) {
+  const modes = [
+    {
+      key: "image" as const,
+      label: "Images",
+      icon: ImageIcon,
+      hint: "Illustrations, posters, lesson visuals, and school artwork",
+    },
+    {
+      key: "song" as const,
+      label: "Songs",
+      icon: Music2,
+      hint: "Original songs, jingles, background music, and school anthems",
+    },
+    {
+      key: "audio" as const,
+      label: "Voice & audio",
+      icon: Mic2,
+      hint: "Narration, announcements, voice-overs, and spoken learning content",
+    },
+    {
+      key: "video" as const,
+      label: "Video",
+      icon: Video,
+      hint: "Short explainers, lesson clips, promos, and visual stories",
+    },
+  ];
   const mode = modes.find(item => item.key === mediaType)!;
   const [galleryFilter, setGalleryFilter] = useState<"all" | "recent">("all");
   const [gallerySearch, setGallerySearch] = useState("");
-  const visibleImages = useMemo(() => images.filter(item => item.prompt.toLowerCase().includes(gallerySearch.toLowerCase().trim())).filter((_, index) => galleryFilter === "all" || index < 12), [images, galleryFilter, gallerySearch]);
-  return <section className="space-y-5">
-    <div className="overflow-hidden rounded-[1.2rem] bg-[#173f35] p-5 text-white shadow-[0_18px_45px_rgb(38_63_49_/_14%)] sm:p-7"><div className="max-w-3xl"><p className="eyebrow text-[#e7bd6d]">NEXUS creative intelligence</p><h2 className="mt-2 font-editorial text-3xl sm:text-4xl">Create images, music, voice and video in one school-safe studio.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e2d8]">Describe the outcome in plain language. NEXUS keeps your requests inside the signed-in school workspace and separates creative generation from learner records.</p></div><div className="mt-6 grid gap-2 sm:grid-cols-4">{modes.map(item => { const Icon = item.icon; return <button key={item.key} type="button" onClick={() => setMediaType(item.key)} className={`rounded-xl border p-3 text-left transition ${mediaType === item.key ? "border-[#e7bd6d] bg-white/15" : "border-white/15 bg-white/5 hover:bg-white/10"}`}><Icon size={18} className="text-[#e7bd6d]"/><p className="mt-2 text-xs font-extrabold">{item.label}</p><p className="mt-1 text-[.64rem] leading-4 text-[#c4d8cc]">{item.hint}</p></button>; })}</div></div>
-    <div className="grid gap-5 xl:grid-cols-[1fr_.85fr]"><article className="soft-card rounded-[1.15rem] p-5"><div className="flex items-start justify-between gap-3"><div><p className="eyebrow">{mode.label} generator</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Tell NEXUS what to make</h2></div><span className="rounded-full bg-[#e7f0e7] px-3 py-1 text-[.65rem] font-bold text-[#1d6a57]">School-safe workspace</span></div><label className="mt-5 block text-xs font-bold text-[#53675d]">Creative brief<textarea value={prompt} onChange={event => setPrompt(event.target.value)} placeholder={mediaType === "image" ? "A bright CBC science poster about the water cycle for Grade 7..." : mediaType === "song" ? "An uplifting school anthem with original lyrics about learning and service..." : mediaType === "audio" ? "A calm one-minute welcome message for parents joining the school portal..." : "A 20-second cinematic explainer showing how a teacher records marks in NEXUS..."} className="mt-2 min-h-36 w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-3 text-sm leading-6 outline-none focus:border-[#1d6a57]" /></label><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={() => setPrompt(mediaType === "image" ? "A polished educational illustration for Grade 7 showing the water cycle, clear Kenyan CBC classroom style, no learner names" : mediaType === "song" ? "An original upbeat school song about learning, leadership, kindness and serving the community, warm choir and acoustic instruments" : mediaType === "audio" ? "A warm, professional school announcement welcoming families to NEXUS SMIS and explaining that support is available" : "A short professional product video showing a teacher moving from attendance to marks to a clear school dashboard") } className="rounded-full border border-[#d8ded7] px-3 py-2 text-xs text-[#53675d] hover:border-[#1d6a57]">Use example brief</button><span className="self-center text-[.68rem] text-[#87938b]">{prompt.length}/4000</span></div><div className="mt-5 flex flex-wrap gap-2">{mediaType === "image" ? <button type="button" onClick={onGenerateImage} disabled={imagePending} className="action-button disabled:opacity-60">{imagePending ? <Loader2 size={15} className="animate-spin"/> : <ImageIcon size={15}/>} {imagePending ? "Generating image…" : "Generate image"}</button> : <button type="button" onClick={onQueueRequest} className="action-button"><Sparkles size={15}/>Save generation request</button>}<button type="button" onClick={() => setPrompt("")} className="quiet-button">Clear</button></div>{mediaType !== "image" && <p className="mt-4 rounded-lg bg-[#fff7df] p-3 text-xs leading-5 text-[#76591d]">This workspace captures your structured brief and keeps it ready for the selected media provider. Image generation is connected to the current NEXUS server provider; song, voice/audio, and video adapters can be enabled without changing this workflow.</p>}</article><article className="soft-card rounded-[1.15rem] p-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><p className="eyebrow">Generated image gallery</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Browse creative history</h2></div>{mediaType === "image" && <div className="flex gap-2"><button type="button" onClick={() => setGalleryFilter("all")} className={`rounded-full px-3 py-1.5 text-xs font-bold ${galleryFilter === "all" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d]"}`}>All</button><button type="button" onClick={() => setGalleryFilter("recent")} className={`rounded-full px-3 py-1.5 text-xs font-bold ${galleryFilter === "recent" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d]"}`}>Recent</button></div>}</div>{mediaType === "image" ? <><input value={gallerySearch} onChange={event => setGallerySearch(event.target.value)} placeholder="Filter by prompt..." className="mt-4 w-full rounded-lg border border-[#d8ded7] bg-[#fbfaf5] px-3 py-2 text-xs outline-none focus:border-[#1d6a57]" />{visibleImages.length ? <div className="mt-4 columns-1 gap-3 sm:columns-2">{visibleImages.map(item => <figure key={item.id} className="mb-3 break-inside-avoid overflow-hidden rounded-xl border border-[#d8ded7] bg-[#fbfaf5]"><img src={item.url} alt={item.prompt} className="w-full object-cover" loading="lazy"/><figcaption className="p-3"><p className="line-clamp-3 text-xs leading-5 text-[#53675d]">{item.prompt}</p><div className="mt-2 flex items-center justify-between gap-2"><span className="text-[.62rem] text-[#87938b]">{new Date(item.createdAt).toLocaleString("en-KE")}</span><a href={item.url} download target="_blank" rel="noreferrer" className="text-[.68rem] font-bold text-[#1d6a57]">Download</a></div></figcaption></figure>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-[#b8d3c6] bg-[#edf6ef] p-8 text-center"><ImageIcon className="mx-auto text-[#1d6a57]" size={27}/><p className="mt-4 text-sm font-bold text-[#28483f]">No generated images yet</p><p className="mt-2 text-xs leading-5 text-[#718077]">Your generated images will appear here as a masonry gallery.</p></div>}</> : <div className="mt-4 rounded-xl border border-dashed border-[#b8d3c6] bg-[#edf6ef] p-8 text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#1d6a57]">{(() => { const Icon = mode.icon; return <Icon size={25}/>; })()}</span><p className="mt-4 text-sm font-bold text-[#28483f]">No output yet</p><p className="mt-2 text-xs leading-5 text-[#718077]">Choose a media type, write a brief, and start creating.</p></div>}</article></div>{requests.length > 0 && <article className="soft-card rounded-[1.15rem] p-5"><div className="flex items-center justify-between"><div><p className="eyebrow">Generation queue</p><h2 className="mt-1 text-xl font-bold text-[#28483f]">Saved creative requests</h2></div><span className="rounded-full bg-[#edf2ed] px-3 py-1 text-xs font-bold text-[#1d6a57]">{requests.length}</span></div><div className="mt-4 grid gap-2">{requests.map((request, index) => <div key={`${request.at}-${index}`} className="flex flex-col gap-2 rounded-lg border border-[#e7e2d7] bg-[#fbfaf5] p-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-extrabold capitalize text-[#28483f]">{request.type} generation</p><p className="mt-1 text-xs text-[#5f7068]">{request.prompt}</p></div><span className="shrink-0 text-[.65rem] text-[#87938b]">{request.at}</span></div>)}</div></article>}</section>;
+  const visibleImages = useMemo(
+    () =>
+      images
+        .filter(item =>
+          item.prompt.toLowerCase().includes(gallerySearch.toLowerCase().trim())
+        )
+        .filter((_, index) => galleryFilter === "all" || index < 12),
+    [images, galleryFilter, gallerySearch]
+  );
+  return (
+    <section className="space-y-5">
+      <div className="overflow-hidden rounded-[1.2rem] bg-[#173f35] p-5 text-white shadow-[0_18px_45px_rgb(38_63_49_/_14%)] sm:p-7">
+        <div className="max-w-3xl">
+          <p className="eyebrow text-[#e7bd6d]">NEXUS creative intelligence</p>
+          <h2 className="mt-2 font-editorial text-3xl sm:text-4xl">
+            Create images, music, voice and video in one school-safe studio.
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#d1e2d8]">
+            Describe the outcome in plain language. NEXUS keeps your requests
+            inside the signed-in school workspace and separates creative
+            generation from learner records.
+          </p>
+        </div>
+        <div className="mt-6 grid gap-2 sm:grid-cols-4">
+          {modes.map(item => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setMediaType(item.key)}
+                className={`rounded-xl border p-3 text-left transition ${mediaType === item.key ? "border-[#e7bd6d] bg-white/15" : "border-white/15 bg-white/5 hover:bg-white/10"}`}
+              >
+                <Icon size={18} className="text-[#e7bd6d]" />
+                <p className="mt-2 text-xs font-extrabold">{item.label}</p>
+                <p className="mt-1 text-[.64rem] leading-4 text-[#c4d8cc]">
+                  {item.hint}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="grid gap-5 xl:grid-cols-[1fr_.85fr]">
+        <article className="soft-card rounded-[1.15rem] p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="eyebrow">{mode.label} generator</p>
+              <h2 className="mt-1 text-xl font-bold text-[#28483f]">
+                Tell NEXUS what to make
+              </h2>
+            </div>
+            <span className="rounded-full bg-[#e7f0e7] px-3 py-1 text-[.65rem] font-bold text-[#1d6a57]">
+              School-safe workspace
+            </span>
+          </div>
+          <label className="mt-5 block text-xs font-bold text-[#53675d]">
+            Creative brief
+            <textarea
+              value={prompt}
+              onChange={event => setPrompt(event.target.value)}
+              placeholder={
+                mediaType === "image"
+                  ? "A bright CBC science poster about the water cycle for Grade 7..."
+                  : mediaType === "song"
+                    ? "An uplifting school anthem with original lyrics about learning and service..."
+                    : mediaType === "audio"
+                      ? "A calm one-minute welcome message for parents joining the school portal..."
+                      : "A 20-second cinematic explainer showing how a teacher records marks in NEXUS..."
+              }
+              className="mt-2 min-h-36 w-full rounded-xl border border-[#d8ded7] bg-[#fbfaf5] p-3 text-sm leading-6 outline-none focus:border-[#1d6a57]"
+            />
+          </label>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setPrompt(
+                  mediaType === "image"
+                    ? "A polished educational illustration for Grade 7 showing the water cycle, clear Kenyan CBC classroom style, no learner names"
+                    : mediaType === "song"
+                      ? "An original upbeat school song about learning, leadership, kindness and serving the community, warm choir and acoustic instruments"
+                      : mediaType === "audio"
+                        ? "A warm, professional school announcement welcoming families to NEXUS SMIS and explaining that support is available"
+                        : "A short professional product video showing a teacher moving from attendance to marks to a clear school dashboard"
+                )
+              }
+              className="rounded-full border border-[#d8ded7] px-3 py-2 text-xs text-[#53675d] hover:border-[#1d6a57]"
+            >
+              Use example brief
+            </button>
+            <span className="self-center text-[.68rem] text-[#87938b]">
+              {prompt.length}/4000
+            </span>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-2">
+            {mediaType === "image" ? (
+              <button
+                type="button"
+                onClick={onGenerateImage}
+                disabled={imagePending}
+                className="action-button disabled:opacity-60"
+              >
+                {imagePending ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <ImageIcon size={15} />
+                )}{" "}
+                {imagePending ? "Generating image…" : "Generate image"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onQueueRequest}
+                className="action-button"
+              >
+                <Sparkles size={15} />
+                Save generation request
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPrompt("")}
+              className="quiet-button"
+            >
+              Clear
+            </button>
+          </div>
+          {mediaType !== "image" && (
+            <p className="mt-4 rounded-lg bg-[#fff7df] p-3 text-xs leading-5 text-[#76591d]">
+              This workspace captures your structured brief and keeps it ready
+              for the selected media provider. Image generation is connected to
+              the current NEXUS server provider; song, voice/audio, and video
+              adapters can be enabled without changing this workflow.
+            </p>
+          )}
+        </article>
+        <article className="soft-card rounded-[1.15rem] p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="eyebrow">Generated image gallery</p>
+              <h2 className="mt-1 text-xl font-bold text-[#28483f]">
+                Browse creative history
+              </h2>
+            </div>
+            {mediaType === "image" && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGalleryFilter("all")}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${galleryFilter === "all" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d]"}`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGalleryFilter("recent")}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${galleryFilter === "recent" ? "bg-[#1d6a57] text-white" : "border border-[#d8ded7] text-[#53675d]"}`}
+                >
+                  Recent
+                </button>
+              </div>
+            )}
+          </div>
+          {mediaType === "image" ? (
+            <>
+              <input
+                value={gallerySearch}
+                onChange={event => setGallerySearch(event.target.value)}
+                placeholder="Filter by prompt..."
+                className="mt-4 w-full rounded-lg border border-[#d8ded7] bg-[#fbfaf5] px-3 py-2 text-xs outline-none focus:border-[#1d6a57]"
+              />
+              {visibleImages.length ? (
+                <div className="mt-4 columns-1 gap-3 sm:columns-2">
+                  {visibleImages.map(item => (
+                    <figure
+                      key={item.id}
+                      className="mb-3 break-inside-avoid overflow-hidden rounded-xl border border-[#d8ded7] bg-[#fbfaf5]"
+                    >
+                      <img
+                        src={item.url}
+                        alt={item.prompt}
+                        className="w-full object-cover"
+                        loading="lazy"
+                      />
+                      <figcaption className="p-3">
+                        <p className="line-clamp-3 text-xs leading-5 text-[#53675d]">
+                          {item.prompt}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <span className="text-[.62rem] text-[#87938b]">
+                            {new Date(item.createdAt).toLocaleString("en-KE")}
+                          </span>
+                          <a
+                            href={item.url}
+                            download
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[.68rem] font-bold text-[#1d6a57]"
+                          >
+                            Download
+                          </a>
+                        </div>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4 rounded-xl border border-dashed border-[#b8d3c6] bg-[#edf6ef] p-8 text-center">
+                  <ImageIcon className="mx-auto text-[#1d6a57]" size={27} />
+                  <p className="mt-4 text-sm font-bold text-[#28483f]">
+                    No generated images yet
+                  </p>
+                  <p className="mt-2 text-xs leading-5 text-[#718077]">
+                    Your generated images will appear here as a masonry gallery.
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="mt-4 rounded-xl border border-dashed border-[#b8d3c6] bg-[#edf6ef] p-8 text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#1d6a57]">
+                {(() => {
+                  const Icon = mode.icon;
+                  return <Icon size={25} />;
+                })()}
+              </span>
+              <p className="mt-4 text-sm font-bold text-[#28483f]">
+                No output yet
+              </p>
+              <p className="mt-2 text-xs leading-5 text-[#718077]">
+                Choose a media type, write a brief, and start creating.
+              </p>
+            </div>
+          )}
+        </article>
+      </div>
+      {requests.length > 0 && (
+        <article className="soft-card rounded-[1.15rem] p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="eyebrow">Generation queue</p>
+              <h2 className="mt-1 text-xl font-bold text-[#28483f]">
+                Saved creative requests
+              </h2>
+            </div>
+            <span className="rounded-full bg-[#edf2ed] px-3 py-1 text-xs font-bold text-[#1d6a57]">
+              {requests.length}
+            </span>
+          </div>
+          <div className="mt-4 grid gap-2">
+            {requests.map((request, index) => (
+              <div
+                key={`${request.at}-${index}`}
+                className="flex flex-col gap-2 rounded-lg border border-[#e7e2d7] bg-[#fbfaf5] p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="text-xs font-extrabold capitalize text-[#28483f]">
+                    {request.type} generation
+                  </p>
+                  <p className="mt-1 text-xs text-[#5f7068]">
+                    {request.prompt}
+                  </p>
+                </div>
+                <span className="shrink-0 text-[.65rem] text-[#87938b]">
+                  {request.at}
+                </span>
+              </div>
+            ))}
+          </div>
+        </article>
+      )}
+    </section>
+  );
 }

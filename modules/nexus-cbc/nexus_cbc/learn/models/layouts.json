@@ -1,0 +1,120 @@
+{
+ "strand|substrand|slo|experience|kiq|ocr=False": {
+  "roles": [
+   "strand",
+   "substrand",
+   "slo",
+   "experience",
+   "kiq"
+  ],
+  "ocr": false,
+  "seen": 266,
+  "examples": [
+   "090 GRADE 5 CURRICULUM DESIGNS- PE.pdf",
+   "088 GRADE 5 CURRICULUM DESIGNS- CRE.pdf",
+   "091 GRADE 5 CURRICULUM DESIGNS- MUSIC.pdf",
+   "086 GRADE 5 CURRICULUM DESIGNS- CHINESE.pdf",
+   "009 GRADE-5-CREATIVE-ARTS.pdf",
+   "010 GRADE-5-AGRICULTURE-NUTRITION.pdf",
+   "089 GRADE 5 CURRICULUM DESIGNS- IRE.pdf",
+   "083 GRADE 5 CURRICULUM DESIGNS- ENGLISH.pdf"
+  ],
+  "first_seen": "2026-12-27"
+ },
+ "strand|substrand|slo|experience|kiq|ocr=True": {
+  "roles": [
+   "strand",
+   "substrand",
+   "slo",
+   "experience",
+   "kiq"
+  ],
+  "ocr": true,
+  "seen": 148,
+  "examples": [
+   "076 GRADE 6 CURRICULUM DESIGNS- MATHEMATICS.pdf",
+   "062 PP1 Curriculum Design.pdf",
+   "061 CURRICULUM DESIGN PP1.pdf",
+   "064 ENGLISH-_-GRADE-1_-DESIGNS 2022.pdf",
+   "070 Grade 1 Curriculum Designs - Kenya Institute of Curriculum Development.pdf",
+   "071 INDIGENOUS-_-GRADE-2_-DESIGNS.pdf",
+   "065 ENGLISH-_-GRADE-2_-DESIGNS 2022.pdf",
+   "066 ENGLISH-_-GRADE-3_-DESIGNS 2022.pdf"
+  ],
+  "first_seen": "2026-12-27"
+ },
+ "strand|slo|kiq|ocr=True": {
+  "roles": [
+   "strand",
+   "slo",
+   "kiq"
+  ],
+  "ocr": true,
+  "seen": 1,
+  "examples": [
+   "067 KISWAHILI-_-GRADE-1_-DESIGNS 2022.pdf"
+  ],
+  "first_seen": "2026-12-27"
+ },
+ "slo|experience|kiq|ocr=True": {
+  "roles": [
+   "slo",
+   "experience",
+   "kiq"
+  ],
+  "ocr": true,
+  "seen": 1,
+  "examples": [
+   "069 KISWAHILI-_-GRADE-3_-DESIGNS 2022.pdf"
+  ],
+  "first_seen": "2026-12-27"
+ },
+ "strand|slo|experience|kiq|ocr=True": {
+  "roles": [
+   "strand",
+   "slo",
+   "experience",
+   "kiq"
+  ],
+  "ocr": true,
+  "seen": 2,
+  "examples": [
+   "067 KISWAHILI-_-GRADE-1_-DESIGNS 2022.pdf"
+  ],
+  "first_seen": "2026-12-28"
+ },
+ "substrand|slo|experience|ocr=True": {
+  "roles": [
+   "substrand",
+   "slo",
+   "experience"
+  ],
+  "ocr": true,
+  "seen": 2,
+  "examples": [
+   "069 KISWAHILI-_-GRADE-3_-DESIGNS 2022.pdf"
+  ],
+  "first_seen": "2026-12-28"
+ },
+ "substrand|strand|slo|experience|kiq|ocr=True": {
+  "roles": [
+   "substrand",
+   "strand",
+   "slo",
+   "experience",
+   "kiq"
+  ],
+  "ocr": true,
+  "seen": 14,
+  "examples": [
+   "grade-11-arabic-curriculum- design.pdf",
+   "grade-11-chemistry- curriculum-design.pdf",
+   "grade-11-business-studies- curriculum-design.pdf",
+   "grade-11-computer-studies- curriculum-design.pdf",
+   "grade-11-community-service- learning-csl-curriculum- design.pdf",
+   "grade-11-cre-curriculum- design.pdf",
+   "grade-11-electricity- curriculum-design.pdf"
+  ],
+  "first_seen": "2026-12-28"
+ }
+}

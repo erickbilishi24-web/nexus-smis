@@ -275,6 +275,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgb(29 106 87 / 2
   }
 }
 
+
 @media print {
   .marklist-print {
     max-height: none !important;
@@ -292,6 +293,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgb(29 106 87 / 2
   body * {
     visibility: hidden !important;
   }
+
 
   .assessment-workspace,
   .assessment-workspace * {

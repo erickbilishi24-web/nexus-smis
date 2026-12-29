@@ -1,0 +1,170 @@
+# Reviewed teachable units (AI-proposed, specialist review pending). Format: title | SLO letters | experience numbers | skill outcome
+# '*' after the letters marks the consolidation unit (attitudinal outcome wording is taken from the official SLO).
+## 1.1
+Place value of digits in whole numbers using place value apparatus | a | 1 | Identify the place value of digits in numbers up to millions using place value apparatus
+Total value of digits in whole numbers | a | 1 | Work out the total value of digits in numbers up to hundreds of millions
+Using place value and total value of digits in real-life numbers | a | 1 | Use place value and total value of digits in numbers from real-life situations
+Reading and writing numbers in symbols up to millions | b | 2 | Read and write numbers in symbols up to millions on number cards and charts
+Reading and writing numbers in symbols up to hundreds of millions | b | 2 | Read and write numbers in symbols up to hundreds of millions
+Reading and writing numbers in words up to hundreds of thousands | c | 3 | Read and write numbers in words up to hundreds of thousands
+Reading and writing numbers in words up to millions | c | 3 | Read and write numbers in words up to millions
+Writing amounts of money in words and figures on dummy cheques | c | 3 | Write different sums of money in words and symbols on dummy cheques
+Rounding off numbers to the nearest tens, hundreds and thousands | d | 4 | Round off numbers to the nearest tens, hundreds and thousands using place value charts
+Rounding off numbers to the nearest millions and hundreds of millions | d | 4 | Round off numbers to the nearest millions and hundreds of millions
+Identifying even and odd numbers | e | 5 | Sort number cards into even and odd numbers
+Identifying prime numbers and classifying natural numbers as even, odd or prime | e | 5 | Classify natural numbers as even, odd or prime
+Working out two combined operations on whole numbers in the correct order | f | 6 | Work out two combined operations on whole numbers in the correct order
+Working out three or more combined operations using digital devices | f | 6 | Work out three or more combined operations in the correct order using digital devices
+Solving real-life problems involving operations on whole numbers | f | 6 | Solve real-life problems involving operations on whole numbers
+Identifying number patterns and sequences | g | 7 | Identify the pattern in a given number sequence
+Finding missing terms in number sequences | g | 7 | Work out missing terms in number sequences
+Creating number sequences | h | 8 | Create number sequences from a chosen pattern
+Making number puzzles and games involving number sequences | h | 8 | Create number puzzles that involve number sequences using IT devices or other materials
+Applying whole numbers in real-life situations, consolidation and assessment | f,i* | 1 | Apply place value, rounding, classification and operations of whole numbers to solve real-life problems
+## 1.2
+Testing divisibility of numbers by 2, 5 and 10 | a | 1 | Test whether numbers are divisible by 2, 5 and 10
+Testing divisibility of numbers by 3, 9 and 6 | a | 1,4 | Test whether numbers are divisible by 3, 9 and 6
+Testing divisibility of numbers by 4, 8 and 11 | a | 1,4 | Test whether numbers are divisible by 4, 8 and 11
+Expressing composite numbers as a product of prime factors | b | 2 | Express composite numbers as a product of prime factors using a factor tree or factor rainbow
+Working out the Greatest Common Divisor (GCD) by the factor method | c | 3 | Work out the GCD of numbers by the factor method
+Working out the Least Common Multiple (LCM) by the factor method | c | 3 | Work out the LCM of numbers by the factor method
+Applying the GCD and LCM in real-life situations, reflection and assessment | d,e* | 5,6 | Apply the GCD and the LCM to solve real-life problems
+## 1.3
+Comparing and ordering fractions | a | 1,2 | Compare fractions and arrange them in ascending and descending order
+Adding fractions | b | 3 | Add fractions using cut outs, cards and charts
+Subtracting fractions | c | 3 | Subtract fractions using cut outs, cards and charts
+Multiplying fractions by a whole number and by a fraction | d | 4 | Multiply fractions by a whole number and by a fraction
+Multiplying mixed numbers and identifying reciprocals of fractions | d,e | 4,5 | Multiply fractions by mixed numbers and write the reciprocal of a fraction
+Dividing fractions and dividing a whole number by fractions | f,g | 4,8 | Divide fractions by a whole number, a fraction and a mixed number, and divide a whole number by a fraction
+Identifying number sequences involving fractions | h | 6 | Identify the pattern in number sequences involving fractions
+Creating number sequences involving fractions for number games | i | 6,7 | Create a fraction sequence game for play and learning
+Applying fractions in real-life situations, consolidation and assessment | b,c,d,f,j* | 8 | Apply operations of fractions to solve real-life problems
+## 1.4
+Place value and total value of digits in decimals | a | 1 | Identify the place value and total value of digits in decimals using place value apparatus
+Multiplying decimals by a whole number | b | 2 | Multiply decimals by a whole number
+Multiplying decimals by a decimal | b | 2 | Multiply decimals by a decimal
+Dividing decimals by a whole number | c | 2 | Divide decimals by a whole number
+Dividing decimals by a decimal using calculators and games | c | 3,4 | Divide decimals by a decimal and check answers using a calculator
+Applying decimals in real-life situations, consolidation and assessment | b,c,d* | 4 | Apply multiplication and division of decimals to real-life situations
+## 1.5
+Squares of whole numbers using grids and charts | a | 1 | Work out squares of whole numbers using grids and charts
+Squares of whole numbers, fractions and decimals by multiplication and calculators | a | 1 | Determine squares of whole numbers, fractions and decimals using long multiplication and calculators
+Square roots of perfect squares by the factor method | b | 2 | Determine square roots of perfect squares by the factor method
+Square roots of whole numbers, fractions and decimals by the division method and calculators | b | 2 | Determine square roots of whole numbers, fractions and decimals using the division method and calculators
+Applying squares and square roots in real-life situations, games and assessment | a,b,c* | 3 | Apply squares and square roots in real-life situations
+## 2.1
+Classifying objects and forming algebraic expressions | a | 1,2 | Form algebraic expressions from classified objects in the environment
+Forming algebraic expressions from simple algebraic statements | b | 3 | Read simple algebraic statements and write them as algebraic expressions
+Simplifying algebraic expressions by collecting like terms | c | 4 | Simplify algebraic expressions by collecting like terms
+Simplifying algebraic expressions formed from real-life situations | c | 4 | Form and simplify algebraic expressions from real-life situations
+Applying algebraic expressions in real life, using IT and consolidation | a,b,c,d* | 5 | Form and simplify algebraic expressions in real-life situations
+## 2.2
+Forming linear equations in one unknown from weighing with a beam balance | a | 1 | Form linear equations in one unknown from weighing activities
+Forming linear equations in one unknown from shopping situations | a | 1 | Form linear equations in one unknown from shopping role play
+Solving linear equations in one unknown | b | 2 | Solve linear equations in one unknown
+Forming and solving linear equations from word statements | a,b | 2 | Form and solve linear equations from word statements
+Applying linear equations in one unknown to real-life problems | c | 2,3 | Apply linear equations in one unknown to real-life problems
+Using IT to form and solve linear equations, reflection and assessment | b,c,d* | 3 | Form and solve linear equations in one unknown using IT devices
+## 2.3
+Using inequality symbols to complete inequality statements | a | 1 | Apply inequality symbols to complete inequality statements
+Forming simple linear inequalities in one unknown from objects | b | 2 | Form simple linear inequalities in one unknown using inequality cards or objects
+Forming simple linear inequalities from real-life statements | b | 2 | Form simple linear inequalities from real-life statements
+Illustrating simple inequalities on a number line | c | 3 | Draw simple inequalities on a number line
+Forming compound inequality statements in one unknown | d | 4 | Form compound inequality statements in one unknown
+Illustrating compound inequalities on a number line | e | 5 | Draw compound inequalities on a number line
+Using IT graphing tools to present solutions to inequalities | c,e | 6 | Present solutions to inequalities using IT graphing tools
+Applying linear inequalities in real-life situations, consolidation and assessment | b,d,f* | 6 | Apply linear inequalities to real-life situations
+## 3.1
+Recognising the hypotenuse, height and base of a right-angled triangle | a | 1 | Identify the hypotenuse, height and base of right-angled triangles in practical cases
+Establishing the Pythagorean relationship using a 3, 4, 5 triangle | b | 2 | Establish the relationship between the squares on the sides of a right-angled triangle
+Working out sides of right-angled triangles using the Pythagorean relationship | b,c | 2,3 | Work out the unknown side of a right-angled triangle
+Applying the Pythagorean relationship in real life, puzzles and assessment | c,d* | 3,4,5 | Apply the Pythagorean relationship to real-life situations
+## 3.2
+Converting units of length (cm, dm, m, Dm, Hm) | a | 1,4 | Convert units of length using conversion tables
+Operations involving units of length | b | 2 | Perform operations involving units of length
+Perimeter of plane figures | c | 3,5 | Measure and work out the perimeter of plane figures
+Perimeter of combined shapes | c | 5 | Work out the perimeter of combined shapes
+Relationship between circumference and diameter (Pi) | d | 6 | Establish the relationship between the circumference and diameter of circles
+Circumference of circles using Pi, application and assessment | d,e* | 7 | Work out the circumference of circles using Pi
+## 3.3
+Square metres, acres and hectares as units of area | a | 1 | Identify square metres, acres and hectares as units of area
+Converting between square metres, acres and hectares | a | 1 | Convert area units using conversion tables
+Area of rectangles and parallelograms | b | 2 | Work out the area of rectangles and parallelograms using cut outs
+Area of a rhombus | b | 2 | Work out the area of a rhombus using cut outs
+Area of a trapezium | b | 2 | Work out the area of a trapezium using cut outs
+Deriving and using the area of a circle | c | 3,4 | Derive the formula for the area of a circle and use it
+Area of borders and combined shapes | d | 5 | Calculate the area of borders and combined shapes
+Applying area in real-life situations, consolidation and assessment | b,c,d,e* | 5 | Apply area of plane figures to real-life situations
+## 3.4
+The metre cube as a unit of volume | a | 1 | Identify the metre cube as a unit of volume using a model
+Converting m³ to cm³ and cm³ to m³ | b | 2 | Convert between m³ and cm³
+Volume of cubes and cuboids using models | c | 5 | Work out the volume of cubes and cuboids
+Volume of cylinders | c | 5,6 | Work out the volume of cylinders
+Relationship between cm³, m³ and litres | d | 3,4 | Relate cm³, m³ and litres using conversion tables
+Relating volume to capacity | e | 3,4 | Relate volume to capacity using labelled containers
+Capacity of containers | f | 3 | Work out the capacity of containers
+Applying volume and capacity in real-life situations, consolidation and assessment | c,f,g* | 6 | Apply volume and capacity to real-life situations
+## 3.5
+Telling time and units of time | a | 1 | Tell time in hours, minutes and seconds on analogue and digital clocks
+Converting units of time | b | 2 | Convert units of time using a conversion table
+Estimating and converting units of distance | c | 3 | Estimate distances and convert between kilometres and metres
+Speed as distance covered per unit time | d | 4,5 | Relate time, distance and speed in practical activities
+Working out speed in km/h | e | 6 | Work out speed in kilometres per hour
+Working out speed in m/s | e | 6 | Work out speed in metres per second
+Converting speed between km/h and m/s | f | 6 | Convert speed from km/h to m/s and vice versa
+Applying time, distance and speed in real-life situations, games and assessment | e,f,g* | 7 | Apply time, distance and speed to real-life situations
+## 3.6
+Describing and comparing temperature conditions | a,b | 1,2 | Describe the temperature of the environment as warm, hot or cold and compare using hotter, warmer, colder
+Measuring temperature using thermometers | c | 3 | Read temperature in degrees Celsius using a thermometer
+Degree Celsius and Kelvin as units of temperature | c | 3 | Identify degree Celsius and Kelvin as units of temperature
+Converting degrees Celsius to Kelvin and vice versa | d | 4 | Convert temperature between degrees Celsius and Kelvin
+Working out temperature using IT devices | e,f | 4,5 | Work out and read temperatures in degrees Celsius and Kelvin using IT devices
+Recognising temperature changes in the environment, consolidation and assessment | e,g* | 1 | Record and interpret temperature changes in the environment
+## 3.7
+Profit and loss | a | 1,2 | Work out profit and loss in role play shopping activities
+Percentage profit and loss | b | 3 | Calculate percentage profit and percentage loss
+Discount | c | 1,4 | Calculate discount on goods and services
+Percentage discount | c | 4 | Calculate percentage discount
+Commission and percentage commission | d | 5 | Calculate commission and percentage commission
+Interpreting bills | e | 6 | Identify the components of different bills and interpret them
+Preparing bills | f | 7 | Prepare bills of different items and expenses
+Postal services and postal charges | g | 8,9 | Work out postal charges in different situations
+Mobile money services | h | 10 | Identify mobile money services for different transactions
+Working out mobile money transactions | i | 11 | Work out mobile money transactions such as sending, receiving, credit and savings
+Using IT devices to generate bills and pay for goods and services | j | 12 | Generate bills and make payments using IT devices
+Applying money skills in real-life situations, consolidation and assessment | a,b,c,d,k* | 1 | Apply profit, loss, discount, commission and bills to real-life situations
+## 4.1
+Angles in the immediate environment | a | 1 | Identify angles formed by objects in the environment
+Angles on a straight line | a | 2 | Draw, measure and relate angles on a straight line
+Angles at a point | b | 3 | Draw, measure and work out angles at a point
+Relating angles on a transversal | c | 4 | Draw a transversal and relate the angles formed
+Solving problems on angles on a transversal | c | 4 | Solve problems involving angles on a transversal
+Angles in a parallelogram | d | 5 | Draw parallelograms, measure and relate their angles
+Interior angles of polygons up to hexagon | e | 6 | Measure interior angles of polygons up to hexagon and relate them to right angles
+Relating interior angles, exterior angles and the number of sides of a polygon | f | 7 | Relate interior angles, exterior angles and the number of sides of polygons
+Solving angles and sides of polygons up to hexagon | g | 8 | Work out angles and sides of polygons up to hexagon
+Using IT to draw angles, application and consolidation | g,h* | 9 | Draw angles at a point and in parallelograms using IT devices
+## 4.2
+Drawing and measuring angles | a | 1 | Draw and measure different angles using a protractor
+Bisecting angles with a ruler and a pair of compasses | b | 2 | Bisect angles using a ruler and a pair of compasses only
+Constructing 90° and 45° angles | c | 3 | Construct 90° and 45° angles using a ruler and a pair of compasses only
+Constructing 60° and 30° angles | c | 3 | Construct 60° and 30° angles using a ruler and a pair of compasses only
+Constructing 120° and 105° angles | c | 3 | Construct 120° and 105° angles using a ruler and a pair of compasses only
+Constructing angles that are multiples of 7.5° | c | 3 | Construct angles that are multiples of 7.5° using a ruler and a pair of compasses only
+Constructing triangles from given sides | d | 4 | Construct triangles from given sides using a ruler and a pair of compasses only
+Constructing triangles from given angles and sides | d | 4 | Construct triangles from given angles and sides using a ruler and a pair of compasses only
+Constructing circles | e | 5 | Construct circles using a ruler and a pair of compasses only
+Using IT devices to draw angles and circles | e | 6 | Draw angles and circles using graphics on IT devices
+Making geometric patterns from constructed angles, triangles and circles | f | 6 | Make geometric patterns using constructed angles, triangles and circles
+Applying geometric constructions in real-life situations, consolidation and assessment | d,e,f* | 6 | Apply geometric constructions to objects in the environment
+## 5.1
+Meaning of data and collecting data | a,b | 1 | Collect and organise data from the immediate environment
+Tallying and drawing frequency distribution tables | c | 2 | Tally data and draw frequency distribution tables
+Choosing a suitable scale and drawing pictographs | d,e | 3,4 | Determine a suitable scale and draw pictographs
+Drawing bar graphs | f | 3,5 | Determine a suitable scale and draw bar graphs
+Interpreting bar graphs | g | 6 | Interpret bar graphs of data
+Drawing pie charts | h | 7 | Represent data on pie charts
+Interpreting pie charts | i | 8 | Interpret pie charts of data
+Drawing line graphs | j | 9 | Use a suitable scale to draw line graphs
+Interpreting travel graphs | k | 10 | Interpret travel graphs from real-life situations
+Using IT to present data, application in real life, consolidation and assessment | e,h,l* | 11 | Draw pie charts, pictographs and read bar graphs using IT devices
