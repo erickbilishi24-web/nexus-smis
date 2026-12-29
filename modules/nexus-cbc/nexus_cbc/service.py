@@ -5,6 +5,7 @@ from . import db, curriculum, units as U, content as K, schedule, config, alloca
 from .render import scheme as R_scheme, lessonplan as R_lp, others as R_other, papers_doc as R_paper
 
 DRAFT = "DRAFT – AWAITING TEACHER REVIEW"
+LESSONS_NOTE = "Lessons allocated by the school (not stated in the KICD design)"
 FORBIDDEN = re.compile(r"(Property of the Government|Not for Sale|Page\s*\||https?://|www\.)", re.I)
 
 
@@ -41,20 +42,24 @@ def _lesson_flag(con, doc_id, sub_id, who, msg):
 
 
 def set_lessons(con, sub_strand_id, n, who="admin"):
-    """For designs that do not state a lesson count (Senior School, some languages): a person sets it; it is recorded as such."""
+    """Set a school allocation for a design that has no KICD per-sub-strand count."""
     n = int(n)
     if not 1 <= n <= 60: raise ValueError("lessons must be 1-60")
     r = con.execute("SELECT doc_id FROM sub_strand WHERE id=?", (sub_strand_id,)).fetchone()
     if r is None: raise ValueError("unknown sub-strand")
-    con.execute("UPDATE sub_strand SET suggested_lessons=? WHERE id=?", (n, sub_strand_id))
-    _lesson_flag(con, r["doc_id"], sub_strand_id, who, f"Lesson count {n} set by {who}; the design itself states none"); con.commit(); return n
+    con.execute("UPDATE sub_strand SET allocated_lessons=?, lessons_source='school_allocation' WHERE id=?", (n, sub_strand_id))
+    msg = f"Lesson allocation {n} set by {who}; the design itself states none"
+    _lesson_flag(con, r["doc_id"], sub_strand_id, who, msg)
+    con.execute("INSERT INTO curriculum_change_log(doc_id,action,actor,detail,created_at) VALUES(?,?,?,?,?)", (r["doc_id"], "lesson_allocation_edit", who, db.j({"sub_strand_id": sub_strand_id, "allocated_lessons": n}), db.now()))
+    con.commit(); return n
 
 
 def distribute_lessons(con, doc_id, total, who="admin"):
     """Spread the lessons available in the year (e.g. 3 terms x 13 weeks x lessons per week) over sub-strands that have no stated count,
     in proportion to how much each one asks of the learner (outcomes + experiences). Counts the design states are left alone."""
     subs = [c for c in curriculum.sub_strands(con, doc_id)]
-    fixed = sum(c["lessons"] or 0 for c in subs); open_ = [c for c in subs if not c["lessons"]]
+    fixed = sum((c["official_lessons"] if c["official_lessons"] is not None else c.get("allocated_lessons")) or 0 for c in subs)
+    open_ = [c for c in subs if c["official_lessons"] is None and not c.get("allocated_lessons")]
     left = int(total) - fixed
     if not open_: return {}
     if left < len(open_): raise ValueError("not enough lessons for the sub-strands without a stated count")
@@ -64,8 +69,9 @@ def distribute_lessons(con, doc_id, total, who="admin"):
     while sum(share) > left: i = max((i for i in range(len(w)) if share[i] > 1), key=lambda i: share[i] - left * w[i] / tot); share[i] -= 1
     out = {}
     for c, n in zip(open_, share):
-        con.execute("UPDATE sub_strand SET suggested_lessons=? WHERE id=?", (n, c["id"]))
-        _lesson_flag(con, doc_id, c["id"], who, f"Lesson count {n} allocated by {who} from {total} available lessons (the design states none) - review"); out[c["id"]] = n
+        con.execute("UPDATE sub_strand SET allocated_lessons=?, lessons_source='school_allocation' WHERE id=?", (n, c["id"]))
+        _lesson_flag(con, doc_id, c["id"], who, f"Lesson allocation {n} allocated by {who} from {total} available lessons (the design states none) - review")
+        con.execute("INSERT INTO curriculum_change_log(doc_id,action,actor,detail,created_at) VALUES(?,?,?,?,?)", (doc_id, "lesson_allocation_edit", who, db.j({"sub_strand_id": c["id"], "allocated_lessons": n}), db.now())); out[c["id"]] = n
     con.commit(); return out
 
 
@@ -239,10 +245,15 @@ def generate_scheme(con, user, school, grade, learning_area, term, term_plan=Non
         if not cov["warnings"]: pass
         cov["revision_slots"] = len(fl)
     teacher = user.name or school.teacher_name
+    has_allocated = any(c.get("lessons_source") == "school_allocation" for c in curriculum.sub_strands(con, doc["id"]))
     meta = {"school_name": school.school_name, "logo_path": school.logo_path, "teacher": teacher, "teacher_id": user.id, "grade": str(grade),
             "learning_area": doc["learning_area"], "term": term, "year": school.year, "class_name": school.class_name,
             "curriculum_version": doc["curriculum_version"], "curriculum_version_no": doc.get("version_no"), "curriculum_document": doc["file_name"], "curriculum_doc_id": doc["id"]}
     if cov: meta.update(weeks=int(weeks), half_term_week=half_term, lessons_per_week=cov["lessons_per_week"], allocation_source=allocation_source or "entered", coverage=cov)
+    if has_allocated:
+        meta["lessons_note"] = LESSONS_NOTE
+        for row in rows:
+            row["lessons_note"] = LESSONS_NOTE
     content = {"kind": "scheme", "status": DRAFT, "version": 1, "meta": meta, "rows": rows}
     probs = validate_scheme(content, real, layout)
     if probs: raise ValueError("scheme failed validation: " + "; ".join(probs))
@@ -265,7 +276,9 @@ def validate_scheme(content, placed, layout=None):
             if FORBIDDEN.search(r[k]): p.append(f"forbidden text in {k}")
         if re.search(r"by the end of the sub[\s-]*strand|specific learning outcomes", r["outcome"], re.I): p.append("boilerplate in outcome")
         if re.search(r"by the end of|core competenc|pertinent", r["experience"], re.I): p.append("outcome/competency text in experiences")
-        if re.search(r"^(Strand|Sub)", r["strand"]): p.append("code text in strand/sub-strand")
+        # Do not reject legitimate KICD titles such as the Essential Mathematics
+        # strand named exactly “Strand”. Numeric section codes are removed by
+        # curriculum.display_label(); generic words are valid source content.
         if "[REVIEW" in r["kiq"]: p.append("INFO review flag: missing inquiry question")
     return [x for x in p if not x.startswith("INFO")]
 

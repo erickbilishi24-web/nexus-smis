@@ -66,7 +66,10 @@ export async function authenticateIamRequest(req: Request) {
     if (row) await db.update(iamSessions).set({ status: "revoked", logoutAt: new Date() }).where(eq(iamSessions.id, row.session.id));
     return null;
   }
-  return row.user;
+  // The host users table stores only user/admin, while staff_profiles carries
+  // the platform-level super_admin role. Normalize Super Admin to host admin
+  // for downstream modules such as CBC, without elevating ordinary teachers.
+  return isSuperAdmin ? { ...row.user, role: "admin" as const } : row.user;
 }
 
 export async function loginWithIam(input: LoginInput, req: Request, res: Response) {

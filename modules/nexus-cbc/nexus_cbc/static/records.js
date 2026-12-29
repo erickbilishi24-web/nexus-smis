@@ -90,7 +90,8 @@ async function createView() {
   /* ---------- LESSON PLAN */
   function lessonForm() {
     const typeBox = h("select", {}, opt("single", "Single Lesson Plan"), opt("weekly", "Weekly Lesson Plan")); const host = h("div", {});
-    const wrap = h("div", { class: "card" }, h("h3", {}, "Lesson Plan"), h("div", { class: "row" }, field("SELECT LESSON PLAN TYPE", typeBox)), host);
+    const reminder = h("p", { class: "mut", style: "border-left:4px solid #1f5f8b;padding:9px 12px;background:#eef6fb;margin:10px 0" }, h("strong", {}, "Reminder: "), "Generate and review the Scheme of Work first. Every Lesson Plan must originate from a saved Scheme of Work so that its strand, sub-strand, teachable unit, lesson sequence and timetable allocation remain consistent.");
+    const wrap = h("div", { class: "card" }, h("h3", {}, "Lesson Plan"), reminder, h("div", { class: "row" }, field("SELECT LESSON PLAN TYPE", typeBox)), host);
     let reload = () => {};
     const C = common({ onchange: () => reload() });
     const draw2 = () => { const schemeSel = h("select", { onchange: loadWeeks }), weekSel = h("select", { onchange: fillLessons }), lessonSel = h("select");

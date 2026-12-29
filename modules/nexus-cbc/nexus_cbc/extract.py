@@ -78,6 +78,23 @@ def read_cover(pdf, file_name):
     return grade, area, ver
 
 
+def source_metadata(pdf):
+    """Read only explicit source metadata used for allocation/review gates.
+
+    This deliberately returns None when OCR/text is insufficient; callers must not guess.
+    """
+    pages = [(p.extract_text() or "") for p in pdf.pages]
+    joined = "\n".join(pages)
+    weekly = None
+    for rx in (r"(\d+)\s+lessons?\s+(?:per|a)\s+week", r"lessons?\s+(?:per|a)\s+week\s*[:=-]?\s*(\d+)"):
+        m = re.search(rx, joined, re.I)
+        if m:
+            weekly = int(m.group(1)); break
+    summary = next((p for p in pages if re.search(r"SUMMARY\s+STRANDS?\s+AND\s+SUB[- ]STRANDS?", p, re.I)), "")
+    codes = re.findall(r"(?m)^\s*(\d+\.\d+(?:\.\d+)?)\s+[A-Za-z]", summary)
+    return {"weekly_lessons": weekly, "summary_sub_strands": len(set(codes)) if codes else None}
+
+
 def page_items(page):
     """Yield ('row', top, cells) and ('line', top, text) in reading order, plus printed page number."""
     tables = page.find_tables()
@@ -122,6 +139,7 @@ def parse_pdf(path, file_name=None):
         P.meta["pages"] = len(pdf.pages)
         grade, area, ver = read_cover(pdf, file_name)
         P.meta.update(grade=grade, learning_area=area, version=ver)
+        P.meta.update(source_metadata(pdf))
         if not grade: P.flags.append(("error", "grade_unknown", "Grade could not be read from cover or file name", 1, None))
         if not area: P.flags.append(("error", "area_unknown", "Learning area could not be read", 1, None))
         fix_deg = bool(area and re.search(r"math", area, re.I))

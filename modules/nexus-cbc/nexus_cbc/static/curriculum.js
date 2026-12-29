@@ -28,7 +28,7 @@ async function currView() {
       h("td", {}, h("b", {}, a.learning_area), h("div", { class: "mut", style: "font-size:12px" }, a.file_name)),
       h("td", {}, "v" + a.version_no + (a.curriculum_version ? " · " + a.curriculum_version : "")), h("td", {}, fmtD(a.uploaded_at)), h("td", {}, fmtD(a.trained_at)),
       h("td", {}, h("span", { class: "badge " + STATUS_CLASS(a.status) }, a.status || "-"), a.pending && h("div", { class: "mut", style: "font-size:12px" }, `v${a.pending.version_no} waiting: ${a.pending.status}`)),
-      h("td", {}, `${a.strands} strands · ${a.sub_strands} sub-strands · ${a.official_lessons} lessons · ${a.units} units`),
+      h("td", {}, `${a.strands} strands · ${a.sub_strands} sub-strands · ${a.official_lessons || 0} official lessons · ${a.allocated_lessons || 0} allocated · ${a.units} units`, a.allocated_lessons ? h("div", { class: "mut", style: "font-size:12px" }, "Lessons allocated by the school (not stated in the KICD design)") : null),
       h("td", { style: "white-space:nowrap" },
         can && h("button", { class: "sm", onclick: () => openUpdate(a) }, "UPDATE"), " ",
         can && h("button", { class: "sm", onclick: () => openTrain(a.pending ? a.pending.id : a.id, a) }, "TRAIN MODEL"), " ",

@@ -6,7 +6,7 @@ TRAIN    - runs the real knowledge-refresh pipeline for ONE design: validate -> 
            Nothing is activated unless every mandatory check passes. Previous versions are kept and can be restored.
 """
 import hashlib, json, os, re, shutil, tempfile, threading, traceback, zipfile
-from . import db, curriculum, ingest, units as U, providers, service
+from . import db, curriculum, ingest, units as U, providers, service, allocation, termcal
 
 STAGES = ["Uploaded", "Validating", "Extracting curriculum", "Structuring curriculum data", "Generating teachable units", "Validating teachable units",
           "Updating knowledge indexes", "Activating curriculum", "Completed"]
@@ -124,6 +124,21 @@ def _set(con, jid, **kw):
     sets = ", ".join(f"{k}=?" for k in kw); con.execute(f"UPDATE train_job SET {sets} WHERE id=?", (*[db.j(v) if isinstance(v, (dict, list)) else v for v in kw.values()], jid)); con.commit()
 
 
+def _allocate_missing_from_source(con, d, P, who):
+    """Use only a weekly figure explicitly read from the design or configured by an administrator."""
+    weekly = (P.meta.get("weekly_lessons") if P is not None else None) or d.get("weekly_lessons")
+    if weekly is None:
+        try: weekly = allocation.resolve(con, "*", d["grade"], d["learning_area"])["lessons_per_week"]
+        except allocation.AllocationMissing: return {}
+    weeks = (P.meta.get("teaching_weeks") if P is not None else None) or d.get("teaching_weeks")
+    if weeks is None:
+        weeks = sum(int(x["weeks"]) for x in termcal.effective(con, "__curriculum__", 2026, refresh=False).values())
+    con.execute("UPDATE curriculum_document SET weekly_lessons=?,teaching_weeks=? WHERE id=?", (int(weekly), int(weeks), d["id"]))
+    out = allocation.allocate_sub_strands(con, d["id"], weekly, weeks, who, "school_allocation")
+    if out: con.commit()
+    return out
+
+
 def start_training(con, doc_id, who):
     """Create the job (refuses a second concurrent job for the same design)."""
     with _LOCK:
@@ -172,13 +187,18 @@ def run_training(db_path, jid, reviewed_dir="data/reviewed", reparse=True, provi
             con.execute("UPDATE curriculum_document SET status='extracted', curriculum_version=COALESCE(?,curriculum_version), pages=COALESCE(?,pages) WHERE id=?", (P.meta.get("version"), P.meta.get("pages"), doc_id)); con.commit()
         subs = curriculum.sub_strands(con, doc_id)
         stats["strands"] = con.execute("SELECT COUNT(*) FROM strand WHERE doc_id=?", (doc_id,)).fetchone()[0]; stats["sub_strands"] = len(subs)
-        stats["official_lessons"] = sum(c["lessons"] or 0 for c in subs)
+        allocated = _allocate_missing_from_source(con, d, P, job["created_by"])
+        if allocated:
+            say(f"allocated {sum(allocated.values())} annual lessons across {len(allocated)} sub-strands; {service.LESSONS_NOTE if hasattr(service, 'LESSONS_NOTE') else 'Lessons allocated by the school (not stated in the KICD design)'}")
+            subs = curriculum.sub_strands(con, doc_id)
+        stats["official_lessons"] = sum(c.get("official_lessons") or 0 for c in subs)
+        stats["allocated_lessons"] = sum(c.get("allocated_lessons") or 0 for c in subs)
         fl = con.execute("SELECT severity,COUNT(*) n FROM review_flag WHERE doc_id=? AND resolved=0 GROUP BY severity", (doc_id,)).fetchall()
         stats["warnings"] = sum(r["n"] for r in fl if r["severity"] == "warning"); parse_err = sum(r["n"] for r in fl if r["severity"] == "error")
         say(f"{stats['strands']} strands, {stats['sub_strands']} sub-strands, {stats['official_lessons']} official lessons")
         missing = [c for c in subs if not c["lessons"]]
         if missing:
-            _set(con, jid, status="needs_input", error=f"{len(missing)} sub-strand(s) have no official lesson count in the design. An administrator must set them (Curriculum > lesson counts), then retry training.", stats=stats, finished_at=db.now())
+            _set(con, jid, status="needs_input", error=f"{len(missing)} sub-strand(s) have no KICD lesson count and no explicit weekly school allocation was available; enter the timetable allocation, then retry TRAIN.", stats=stats, finished_at=db.now())
             con.execute("UPDATE curriculum_document SET train_status='needs_input' WHERE id=?", (doc_id,)); con.commit(); say("stopped: lesson counts missing"); return jid
         # 4 units
         stage(4)
@@ -221,6 +241,8 @@ def qa(con, doc_id, d=None):
     errs, warns = [], []
     d = d or dict(con.execute("SELECT * FROM curriculum_document WHERE id=?", (doc_id,)).fetchone())
     if not d.get("grade") or not d.get("learning_area"): errs.append("grade or learning area missing")
+    if d.get("needs_review"):
+        errs.extend(db.unj(d.get("review_reasons")) or ["design is marked needs_review"])
     subs = curriculum.sub_strands(con, doc_id)
     if not subs: errs.append("no sub-strands")
     codes = [c["code"] for c in subs]
@@ -228,7 +250,9 @@ def qa(con, doc_id, d=None):
     for c in subs:
         tag = f"{c['code']} {c['name']}"
         if not c["strand_name"]: warns.append(f"{tag}: strand not named")
-        if not c["lessons"]: errs.append(f"{tag}: no official lesson count")
+        if not c["lessons"]: errs.append(f"{tag}: no official or allocated lesson count")
+        if not (c.get("name") or "").strip() or len(c.get("name") or "") > 180: errs.append(f"{tag}: empty or over-long sub-strand name")
+        if re.search(r"\d+\.\d+", c.get("name") or ""): errs.append(f"{tag}: code text remains in sub-strand name")
         if not c["slos"]: errs.append(f"{tag}: no specific learning outcomes")
         if not c["exps"]: warns.append(f"{tag}: no suggested learning experiences")
         us = curriculum.units(con, c["id"])

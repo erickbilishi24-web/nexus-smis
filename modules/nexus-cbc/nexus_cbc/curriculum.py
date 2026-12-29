@@ -43,9 +43,9 @@ def versions(con, grade, learning_area):
     out = []
     for r in con.execute("SELECT id,version_no,curriculum_version,file_name,uploaded_at,uploaded_by,trained_at,train_status,is_active,supersedes,changes FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) ORDER BY version_no DESC", (str(grade), learning_area)):
         d = dict(r); d["changes"] = db.unj(d["changes"])
-        s = con.execute("SELECT COUNT(*) n, COALESCE(SUM(suggested_lessons),0) l FROM sub_strand WHERE doc_id=?", (d["id"],)).fetchone()
+        s = con.execute("SELECT COUNT(*) n, COALESCE(SUM(suggested_lessons),0) l, COALESCE(SUM(allocated_lessons),0) al FROM sub_strand WHERE doc_id=?", (d["id"],)).fetchone()
         d["strands"] = con.execute("SELECT COUNT(*) FROM strand WHERE doc_id=?", (d["id"],)).fetchone()[0]
-        d["sub_strands"], d["official_lessons"] = s["n"], s["l"]
+        d["sub_strands"], d["official_lessons"], d["allocated_lessons"] = s["n"], s["l"], s["al"]
         d["units"] = con.execute("SELECT COUNT(*) FROM teachable_unit t JOIN sub_strand x ON x.id=t.sub_strand_id WHERE x.doc_id=?", (d["id"],)).fetchone()[0]
         out.append(d)
     return out
@@ -61,12 +61,13 @@ def tree(con):
     for f, docs in fams.items():
         act = next((d for d in reversed(docs) if d["is_active"]), None); newest = docs[-1]
         cur = act or newest
-        s = con.execute("SELECT COUNT(*) n, COALESCE(SUM(suggested_lessons),0) l FROM sub_strand WHERE doc_id=?", (cur["id"],)).fetchone()
+        s = con.execute("SELECT COUNT(*) n, COALESCE(SUM(suggested_lessons),0) l, COALESCE(SUM(allocated_lessons),0) al FROM sub_strand WHERE doc_id=?", (cur["id"],)).fetchone()
         job = con.execute("SELECT id,status,stage,stage_no FROM train_job WHERE doc_id IN (%s) ORDER BY id DESC LIMIT 1" % ",".join(str(d["id"]) for d in docs)).fetchone()
         row = {"id": cur["id"], "grade": cur["grade"], "learning_area": cur["learning_area"], "file_name": cur["file_name"], "version_no": cur["version_no"],
                "curriculum_version": cur["curriculum_version"], "uploaded_at": cur["uploaded_at"] or cur["ingested_at"], "trained_at": cur["trained_at"],
                "status": cur["train_status"], "is_active": bool(cur["is_active"]), "strands": con.execute("SELECT COUNT(*) FROM strand WHERE doc_id=?", (cur["id"],)).fetchone()[0],
-               "sub_strands": s["n"], "official_lessons": s["l"], "versions": len(docs), "job": dict(job) if job else None,
+               "sub_strands": s["n"], "official_lessons": s["l"], "allocated_lessons": s["al"], "lessons_note": "Lessons allocated by the school (not stated in the KICD design)" if s["al"] else None,
+               "needs_review": bool(cur.get("needs_review")), "review_reasons": db.unj(cur.get("review_reasons")) if cur.get("review_reasons") else [], "versions": len(docs), "job": dict(job) if job else None,
                "units": con.execute("SELECT COUNT(*) FROM teachable_unit t JOIN sub_strand x ON x.id=t.sub_strand_id WHERE x.doc_id=?", (cur["id"],)).fetchone()[0],
                "pending": ({"id": newest["id"], "version_no": newest["version_no"], "status": newest["train_status"], "file_name": newest["file_name"]} if newest["id"] != cur["id"] and not newest["is_active"] else None)}
         out.setdefault(str(cur["grade"]), []).append(row)
@@ -131,7 +132,9 @@ def context(con, sub_strand_id):
     c = dict(r)
     for k in ("competencies", "values_", "pcis", "links"):
         c[k] = db.unj(c[k]) or []
-    c["lessons"] = c.pop("suggested_lessons")
+    c["official_lessons"] = c.pop("suggested_lessons")
+    c["lessons"] = c["official_lessons"] if c["official_lessons"] is not None else c.get("allocated_lessons")
+    c["lessons_note"] = "Lessons allocated by the school (not stated in the KICD design)" if c.get("lessons_source") == "school_allocation" else None
     c["slos"] = [dict(x) for x in con.execute("SELECT id,letter,text,raw_text,kind FROM slo WHERE sub_strand_id=? ORDER BY letter", (sub_strand_id,))]
     c["exps"] = [dict(x) for x in con.execute("SELECT id,idx,text FROM experience WHERE sub_strand_id=? ORDER BY idx", (sub_strand_id,))]
     c["kiqs"] = [dict(x) for x in con.execute("SELECT id,idx,text FROM kiq WHERE sub_strand_id=? ORDER BY idx", (sub_strand_id,))]

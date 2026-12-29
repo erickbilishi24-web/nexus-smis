@@ -165,11 +165,22 @@ def _load_one(con, P, member, h, store_dir=None, src_path=None):
         fp = os.path.join(dest, h[:16] + ".pdf"); shutil.copyfile(src_path, fp)
         con.execute("UPDATE curriculum_document SET file_path=? WHERE id=?", (fp, doc))
     load_structure(con, doc, P)
+    # Grade 10-12 designs do not state per-sub-strand lesson counts; apply only
+    # the explicit, editable school allocation and label it as non-KICD data.
+    from . import g11
+    g11.allocate_if_missing(con, doc)
     return doc
 
 
 def load_structure(con, doc, P):
     """Write a parsed design's strands/sub-strands/outcomes/experiences/questions/rubrics/flags under an existing document row."""
+    if P.meta.get("weekly_lessons") or P.meta.get("teaching_weeks"):
+        con.execute("UPDATE curriculum_document SET weekly_lessons=COALESCE(?,weekly_lessons), teaching_weeks=COALESCE(?,teaching_weeks) WHERE id=?",
+                    (P.meta.get("weekly_lessons"), P.meta.get("teaching_weeks"), doc))
+    if P.meta.get("summary_sub_strands") is not None and P.meta.get("summary_sub_strands") != len(P.subs):
+        reason = f"summary lists {P.meta.get('summary_sub_strands')} sub-strands but detail extraction found {len(P.subs)}"
+        con.execute("UPDATE curriculum_document SET needs_review=1, review_reasons=? WHERE id=?", (db.j([reason]), doc))
+        P.flags.append(("error", "summary_detail_mismatch", reason, None, None))
     strand_ids = {}
     for no, name in P.strands.items():
         strand_ids[no] = con.execute("INSERT INTO strand(doc_id,number,name) VALUES(?,?,?)", (doc, no, name)).lastrowid
@@ -177,9 +188,9 @@ def load_structure(con, doc, P):
     for s in P.subs:
         app = s.get("appendix") or {}
         n = s["notes"]
-        sid = con.execute("""INSERT INTO sub_strand(doc_id,strand_id,code,name,raw_name,suggested_lessons,pdf_page_start,pdf_page_end,
-            printed_page_start,competencies,values_,pcis,links,assessment_methods,resources,non_formal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                          (doc, strand_ids.get(s["strand_no"]), s["code"], s["name"], s["raw_name"], s["lessons"], s["page_start"], s["page_end"],
+        sid = con.execute("""INSERT INTO sub_strand(doc_id,strand_id,code,name,raw_name,suggested_lessons,allocated_lessons,lessons_source,pdf_page_start,pdf_page_end,
+            printed_page_start,competencies,values_,pcis,links,assessment_methods,resources,non_formal) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          (doc, strand_ids.get(s["strand_no"]), s["code"], s["name"], s["raw_name"], s["lessons"], None, None, s["page_start"], s["page_end"],
                            s["printed_start"], db.j(n["competencies"]), db.j(n["values"]), db.j(n["pcis"]), db.j(n["links"]),
                            app.get("methods"), app.get("resources"), app.get("nonformal"))).lastrowid
         sub_ids[s["code"]] = sid

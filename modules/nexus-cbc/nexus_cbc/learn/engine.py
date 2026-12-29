@@ -96,6 +96,16 @@ def parse_any(path, file_name=None):
     """The single entry point the ingestion pipeline uses. Runs the original KICD parser and the learned engine and keeps the
     better-scoring one; every result carries its confidence, which parser produced it and whether the layout was new."""
     file_name = file_name or os.path.basename(path)
+    # Senior School picture-only KICD printouts need the dedicated OCR/table reader.
+    from .. import g11
+    try:
+        if g11.is_picture_design(path):
+            Q = g11.parse(path, file_name)
+            if len(Q.subs) >= 3:
+                ensure_unique(Q)
+                return Q
+    except Exception:
+        pass
     legacy = None
     try: legacy = X.parse_pdf(path, file_name)
     except Exception: legacy = None

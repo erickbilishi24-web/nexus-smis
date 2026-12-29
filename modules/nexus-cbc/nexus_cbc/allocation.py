@@ -36,6 +36,28 @@ def resolve(con, school_id, grade, area):
     raise AllocationMissing(f"The weekly lesson allocation for Grade {grade} {area} is not configured. Ask the administrator to enter it from the school timetable.")
 
 
+def allocate_sub_strands(con, doc_id, weekly_lessons, teaching_weeks, who="system", source="school_allocation"):
+    """Allocate a source design's annual teaching capacity without changing suggested_lessons.
+
+    The first sub-strands receive the remainder, as required by the curriculum workflow.
+    """
+    weekly_lessons, teaching_weeks = int(weekly_lessons), int(teaching_weeks)
+    if weekly_lessons < 1 or teaching_weeks < 1: raise ValueError("weekly lessons and teaching weeks must be positive")
+    rows = con.execute("SELECT id,suggested_lessons FROM sub_strand WHERE doc_id=? ORDER BY id", (doc_id,)).fetchall()
+    open_rows = [r for r in rows if r["suggested_lessons"] is None]
+    if not open_rows: return {}
+    total = weekly_lessons * teaching_weeks
+    base, rem = divmod(total, len(open_rows))
+    out = {}
+    for i, r in enumerate(open_rows):
+        n = base + (1 if i < rem else 0)
+        con.execute("UPDATE sub_strand SET allocated_lessons=?, lessons_source=? WHERE id=?", (n, source, r["id"]))
+        con.execute("INSERT INTO curriculum_change_log(doc_id,action,actor,detail,created_at) VALUES(?,?,?,?,?)",
+                    (doc_id, "lesson_allocation", who, db.j({"sub_strand_id": r["id"], "allocated_lessons": n, "source": source, "annual_total": total}), db.now()))
+        out[r["id"]] = n
+    con.commit(); return out
+
+
 def listing(con, school_id):
     return [dict(r) for r in con.execute("SELECT scope,grade,learning_area,lessons_per_week,source,set_by,updated_at FROM lesson_allocation WHERE scope IN (?, '*') ORDER BY CAST(grade AS INTEGER),grade,learning_area,source", (school_id,))]
 

@@ -6,7 +6,7 @@ from nexus_cbc import db, identify
 
 dbp, out = sys.argv[1], sys.argv[2]; folder = sys.argv[3] if len(sys.argv) > 3 else None
 con = db.connect(dbp)
-docs = [dict(r) for r in con.execute("SELECT d.*, (SELECT COUNT(*) FROM sub_strand s WHERE s.doc_id=d.id) subs, (SELECT COALESCE(SUM(suggested_lessons),0) FROM sub_strand s WHERE s.doc_id=d.id) lessons FROM curriculum_document d")]
+docs = [dict(r) for r in con.execute("SELECT d.*, (SELECT COUNT(*) FROM sub_strand s WHERE s.doc_id=d.id) subs, (SELECT COALESCE(SUM(suggested_lessons),0) FROM sub_strand s WHERE s.doc_id=d.id) lessons, (SELECT COALESCE(SUM(allocated_lessons),0) FROM sub_strand s WHERE s.doc_id=d.id) allocated, (SELECT COUNT(*) FROM sub_strand s WHERE s.doc_id=d.id AND s.suggested_lessons IS NULL AND s.allocated_lessons IS NULL) no_lessons FROM curriculum_document d")]
 gkey = lambda g: (-2, g) if str(g).upper().startswith("PP") else (int(g), "") if str(g).isdigit() else (99, str(g))
 fam = collections.defaultdict(list)
 for d in docs: fam[(d["grade"], d["learning_area"])].append(d)
@@ -14,6 +14,17 @@ L = []; w = L.append
 w("# Curriculum library audit\n")
 w(f"Designs read: **{len(docs)}** · distinct grade + learning-area families: **{len(fam)}** · active: **{sum(1 for d in docs if d['is_active'])}** · older editions kept inactive: **{sum(1 for d in docs if not d['is_active'])}**\n")
 w("Identity (grade, learning area, edition) was read from each design's own cover pages (scanned covers by OCR). File names were used only as a cross-check.\n")
+w(f"Quality metrics: **{sum(d['no_lessons'] for d in docs)}** missing lesson counts, **{sum(d['allocated'] for d in docs)}** school-allocated lessons, **{sum(1 for d in docs if d.get('needs_review'))}** designs needing review.\n")
+w("\n## Required quality metrics\n")
+w("| Metric | Count |\n|---|---:|\n")
+empty_names = con.execute("SELECT COUNT(*) FROM sub_strand WHERE name IS NULL OR trim(name)='' OR length(name)>180").fetchone()[0]
+code_names = con.execute("SELECT COUNT(*) FROM sub_strand WHERE name GLOB '*[0-9].[0-9]*'").fetchone()[0]
+w(f"| Designs | {len(docs)} |\n| Sub-strands | {sum(d['subs'] for d in docs)} |\n| no_lessons (neither official nor allocated) | {sum(d['no_lessons'] for d in docs)} |\n| allocated_lessons | {sum(d['allocated'] for d in docs)} |\n| empty or over-long names | {empty_names} |\n| code text in names | {code_names} |\n| designs needing review | {sum(1 for d in docs if d.get('needs_review'))} |\n")
+w("\n## Designs needing review\n")
+for d in docs:
+    if d.get("needs_review") or d["no_lessons"]:
+        reasons = ", ".join(json.loads(d.get("review_reasons") or "[]")) if d.get("review_reasons") else ("missing lesson counts" if d["no_lessons"] else "review flag")
+        w(f"- Grade {d['grade']} {d['learning_area']}: {reasons}")
 # 1 mislabelled
 w("\n## 1. Files whose name does not tell you what they are\n")
 w("| File | What the cover says | What the file name suggests |\n|---|---|---|")
@@ -53,7 +64,8 @@ for g in sorted(by, key=gkey):
     w(f"\n**{('Grade ' + g) if g.isdigit() else g}** ({len(by[g])} learning areas)\n")
     w("| Learning area | Edition | Sub-strands | Official lessons found | Status |\n|---|---|---|---|---|")
     for a, x in sorted(by[g], key=lambda t: t[0] or ""):
-        st = "ok" if x["lessons"] else "lesson counts not readable from the design: administrator sets them (Curriculum > lesson counts)"
+        st = "ok" if x["lessons"] or x.get("allocated") else "lesson counts not readable from the design: administrator sets them (Curriculum > lesson counts)"
+        if x.get("allocated"): st += "; school allocation"
         if x["pages"] and x["pages"] < 20: st = "partial document (" + str(x["pages"]) + " pages)"
         w(f"| {a} | {x['edition'] or '?'} | {x['subs']} | {x['lessons']} | {st} |")
 # 4 numbering gaps

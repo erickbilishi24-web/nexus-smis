@@ -63,10 +63,8 @@ def create_app(db_path=None, data_dir=None, testing=False):
         return deco
 
     def cur_rights(u):
-        """Curriculum replacement/training: curriculum administrators; school admins only where the deployment allows it; teachers only when explicitly authorised."""
-        if u.role == "curriculum_admin": return True
-        if u.role == "admin" and os.environ.get("NEXUS_ADMIN_CAN_UPDATE_CURRICULUM") == "1": return True
-        return bool(con().execute("SELECT 1 FROM curriculum_editor WHERE user_id=? AND school_id=?", (u.id, u.school_id)).fetchone())
+        """UPDATE/TRAIN are Super Admin operations; the host maps Super Admin to admin or curriculum_admin."""
+        return u.role in ("curriculum_admin", "admin")
 
     def need_cur(f):
         @wraps(f)
@@ -211,10 +209,12 @@ def create_app(db_path=None, data_dir=None, testing=False):
     def cur_list():
         rows = []
         for d in curriculum.list_documents(con()):
-            st = con().execute("""SELECT COUNT(*) n, SUM(suggested_lessons) l FROM sub_strand WHERE doc_id=?""", (d["id"],)).fetchone()
+            st = con().execute("""SELECT COUNT(*) n, SUM(suggested_lessons) l, SUM(allocated_lessons) al, SUM(suggested_lessons IS NULL AND allocated_lessons IS NULL) missing FROM sub_strand WHERE doc_id=?""", (d["id"],)).fetchone()
             un = con().execute("""SELECT COUNT(*) n, SUM(t.status='APPROVED') a FROM teachable_unit t JOIN sub_strand s ON s.id=t.sub_strand_id WHERE s.doc_id=?""", (d["id"],)).fetchone()
             fl = con().execute("SELECT COUNT(*) FROM review_flag WHERE doc_id=? AND severity IN ('error','warning') AND resolved=0", (d["id"],)).fetchone()[0]
-            d.update(sub_strands=st["n"], official_lessons=st["l"], units=un["n"], units_approved=un["a"] or 0, open_flags=fl); rows.append(d)
+            d.update(sub_strands=st["n"], official_lessons=st["l"], allocated_lessons=st["al"] or 0, lessons_missing=st["missing"] or 0,
+                     lessons_note="Lessons allocated by the school (not stated in the KICD design)" if st["al"] else None,
+                     units=un["n"], units_approved=un["a"] or 0, open_flags=fl); rows.append(d)
         return jsonify(rows)
 
     @app.get("/api/curriculum/<int:doc>/substrands")
@@ -223,7 +223,7 @@ def create_app(db_path=None, data_dir=None, testing=False):
         out = []
         for c in curriculum.sub_strands(con(), doc):
             us = curriculum.units(con(), c["id"])
-            out.append({"id": c["id"], "code": c["code"], "name": c["name"], "strand": c["strand_name"], "lessons": c["lessons"], "units": len(us),
+            out.append({"id": c["id"], "code": c["code"], "name": c["name"], "strand": c["strand_name"], "lessons": c["lessons"], "official_lessons": c["official_lessons"], "allocated_lessons": c.get("allocated_lessons"), "lessons_source": c.get("lessons_source"), "lessons_note": c.get("lessons_note"), "units": len(us),
                         "status": (us[0]["status"] if us else "NONE"), "generator": (us[0]["generator"] if us else None), "pdf_page": c["pdf_page_start"], "printed_page": c["printed_page_start"]})
         return jsonify(out)
 

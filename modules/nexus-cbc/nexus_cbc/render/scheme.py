@@ -1,3 +1,4 @@
+import re
 from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from . import common as C
@@ -5,6 +6,36 @@ from .. import config, units as U
 
 TERMS = {1: "ONE", 2: "TWO", 3: "THREE"}
 LEAD = "By the end of the lesson, the learner should be able to:"
+
+_DISPLAY_ONLY = (
+    re.compile(r"^\s*by the end of the (?:sub[- ]?strand|strand)\b[^:]*:?\s*", re.I),
+    re.compile(r"^\s*specific learning outcomes?\s*:?[\s-]*", re.I),
+    re.compile(r"^\s*(?:the )?learner is guided to\s*:?\s*", re.I),
+    re.compile(r"^\s*(?:core competencies?|pertinent and contemporary issues?|links? to other (?:learning )?areas?)\s*:?[\s-]*", re.I),
+)
+
+
+def _display_text(value):
+    """Remove source-section labels only from generated Scheme display cells."""
+    if not value:
+        return ""
+    # These labels occasionally occur inline in OCR/table extraction output.
+    # Remove the label, but retain the surrounding official activity text.
+    value = re.sub(r"\bSpecific Learning Outcomes?\b", "", str(value), flags=re.I)
+    value = re.sub(r"\ba\s+Pertinent and Contemporary Issues?\b", "a relevant community issue", value, flags=re.I)
+    value = re.sub(r"\bPertinent and Contemporary Issues?\b", "a relevant community issue", value, flags=re.I)
+    value = re.sub(r"\bpertinent issues?\b", "relevant community issues", value, flags=re.I)
+    value = re.sub(r"\bCore Competencies?\s*:?", "", value, flags=re.I)
+    kept = []
+    for part in re.split(r"[\n•]+", value):
+        text = re.sub(r"\s+", " ", part).strip(" .;:-")
+        if not text:
+            continue
+        for pattern in _DISPLAY_ONLY:
+            text = pattern.sub("", text).strip(" .;:-")
+        if text:
+            kept.append(text)
+    return "\n".join(kept)
 
 
 def scheme_rows(rows, con=None, covered=None):
@@ -32,11 +63,16 @@ def scheme_rows(rows, con=None, covered=None):
         stage = d.get("stage") or ""
         suffix = {"introductory examples": " (introductory examples)", "guided practice": " (guided practice)", "application problems": " (application problems)"}.get(stage, "")
         if d.get("enum"): suffix = f", focusing on {U.fmt_list(d['enum'])}" if False else suffix
-        exp = "The learner is guided to:\n" + "\n".join(t[:1].lower() + t[1:].rstrip(".") + (suffix if i == len(exp_texts) - 1 else "") for i, t in enumerate(exp_texts[:2])) if exp_texts else "The learner is guided to:\n" + d["focus"][:1].lower() + d["focus"][1:]
+        exp_parts = [_display_text(t) for t in exp_texts[:2]]
+        exp_parts = [t for t in exp_parts if t]
+        if exp_parts:
+            exp = "\n".join(t[:1].lower() + t[1:].rstrip(".") + (suffix if i == len(exp_parts) - 1 else "") for i, t in enumerate(exp_parts))
+        else:
+            exp = _display_text(d["focus"][:1].lower() + d["focus"][1:])
         res = ", ".join(d.get("resources") or [])
         kiq = "\n".join(k["text"] for k in links["kiq"]) or "[REVIEW: no official inquiry question available]"
         out.append({"wk": str(r["wk"]) if r["first_of_week"] else "", "lsn": str(r["lsn"]), "strand": strand_label, "substrand": sub_strand_label,
-                    "outcome": LEAD + "\n" + "\n".join(f"{l}) {x}" for l, x in zip("abc", (o["knowledge"], o["skill"], o["attitude"]))),
+                    "outcome": LEAD + "\n" + "\n".join(f"{l}) {_display_text(x)}" for l, x in zip("abc", (o["knowledge"], o["skill"], o["attitude"])) if _display_text(x)),
                     "kiq": kiq, "experience": exp, "resources": res, "assessment": _assess(d), "refl": "",
                     "_unit_id": u["id"], "_unit_title": u["title"], "_substrand_id": ctx["id"]})
     return out

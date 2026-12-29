@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS strand(
 CREATE TABLE IF NOT EXISTS sub_strand(
   id INTEGER PRIMARY KEY, doc_id INTEGER REFERENCES curriculum_document(id) ON DELETE CASCADE,
   strand_id INTEGER REFERENCES strand(id) ON DELETE CASCADE, code TEXT, name TEXT, raw_name TEXT,
-  suggested_lessons INTEGER, pdf_page_start INTEGER, pdf_page_end INTEGER, printed_page_start TEXT,
+  suggested_lessons INTEGER, allocated_lessons INTEGER, lessons_source TEXT, pdf_page_start INTEGER, pdf_page_end INTEGER, printed_page_start TEXT,
   competencies TEXT, values_ TEXT, pcis TEXT, links TEXT, assessment_methods TEXT, resources TEXT,
   non_formal TEXT, UNIQUE(doc_id, code));
 CREATE TABLE IF NOT EXISTS slo(
@@ -68,12 +68,16 @@ CREATE TABLE IF NOT EXISTS train_job(
   stage TEXT, stage_no INTEGER, stages TEXT, stats TEXT, log TEXT, error TEXT, created_by TEXT, created_at TEXT, finished_at TEXT);
 CREATE TABLE IF NOT EXISTS curriculum_editor(user_id TEXT NOT NULL, school_id TEXT NOT NULL, granted_by TEXT, granted_at TEXT, PRIMARY KEY(user_id, school_id));
 CREATE TABLE IF NOT EXISTS retrieval_cache(key TEXT PRIMARY KEY, family TEXT, value TEXT, created_at TEXT);
+CREATE TABLE IF NOT EXISTS curriculum_change_log(
+  id INTEGER PRIMARY KEY, doc_id INTEGER, action TEXT NOT NULL, actor TEXT, detail TEXT, created_at TEXT NOT NULL);
 """
 
 NEW_COLUMNS = {
     "curriculum_document": [("family_key", "TEXT"), ("version_no", "INTEGER DEFAULT 1"), ("is_active", "INTEGER DEFAULT 1"), ("file_path", "TEXT"),
                             ("uploaded_by", "TEXT"), ("uploaded_at", "TEXT"), ("trained_at", "TEXT"), ("train_status", "TEXT"), ("supersedes", "INTEGER"),
-                            ("changes", "TEXT"), ("index_version", "INTEGER DEFAULT 0"), ("edition", "INTEGER"), ("cover_notes", "TEXT"), ("area_resources", "TEXT")],
+                            ("changes", "TEXT"), ("index_version", "INTEGER DEFAULT 0"), ("edition", "INTEGER"), ("cover_notes", "TEXT"), ("area_resources", "TEXT"),
+                            ("weekly_lessons", "INTEGER"), ("teaching_weeks", "INTEGER"), ("needs_review", "INTEGER DEFAULT 0"), ("review_reasons", "TEXT")],
+    "sub_strand": [("allocated_lessons", "INTEGER"), ("lessons_source", "TEXT")],
 }
 INDEX_VERSION = 1
 
@@ -109,16 +113,6 @@ def migrate(con):
             ids = [r["id"] for r in con.execute("SELECT id FROM curriculum_document WHERE family_key=? ORDER BY id", (f,))]
             for n, i in enumerate(ids, 1):
                 con.execute("UPDATE curriculum_document SET version_no=?, is_active=?, train_status=COALESCE(train_status,'legacy') WHERE id=?", (n, 1 if i == ids[-1] else 0, i))
-    # Kenyan upper-primary English is five lessons per week. Keep this as an
-    # authorised global configuration fallback so Grade 5 English can generate
-    # when a host timetable has not yet materialised a Grade 5 requirement.
-    # INSERT OR IGNORE is deliberately non-destructive: a school's timetable
-    # or administrator allocation remains the higher-priority source.
-    con.execute(
-        "INSERT OR IGNORE INTO lesson_allocation(scope,grade,learning_area,lessons_per_week,source,set_by,updated_at) "
-        "VALUES('*','5','english',5,'config','nexus-cbc-defaults',?)",
-        (now(),),
-    )
     con.commit()
 
 def j(x): return json.dumps(x, ensure_ascii=False)
