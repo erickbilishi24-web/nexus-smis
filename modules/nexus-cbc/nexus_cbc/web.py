@@ -397,11 +397,16 @@ def create_app(db_path=None, data_dir=None, testing=False):
     @need()
     def avail():
         """Which grade/learning-area combinations can generate documents (have stored units)."""
-        out = []
+        by_key = {}
         for d in curriculum.list_documents(con()):
             n = con().execute("SELECT COUNT(*) FROM teachable_unit t JOIN sub_strand s ON s.id=t.sub_strand_id WHERE s.doc_id=?", (d["id"],)).fetchone()[0]
-            if n and levels.is_active(d["grade"], d["learning_area"]): out.append({"grade": d["grade"], "learning_area": d["learning_area"], "version": d["curriculum_version"], "version_no": d["version_no"], "doc_id": d["id"], "provisional": d.get("train_status") == "AI_PROVISIONAL", "source_status": d.get("train_status") or "legacy"})
-        return jsonify(out)
+            grade = provisional._grade(d["grade"]); area = provisional._area(d["learning_area"], grade)
+            if not n or not levels.is_active(grade, area): continue
+            item = {"grade": grade, "learning_area": area, "version": d["curriculum_version"], "version_no": d["version_no"], "doc_id": d["id"], "provisional": d.get("train_status") == "AI_PROVISIONAL", "source_status": d.get("train_status") or "legacy"}
+            key = (grade, area.lower())
+            current = by_key.get(key)
+            if current is None or (current["provisional"] and not item["provisional"]): by_key[key] = item
+        return jsonify(list(by_key.values()))
 
     def scheme_args(b, sc):
         """Resolve the weekly allocation from the school timetable/configuration - never assumed. Teachers cannot override it."""
