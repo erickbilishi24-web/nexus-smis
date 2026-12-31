@@ -1,6 +1,7 @@
 """Safe additive seeding for clearly labelled AI-provisional curriculum scaffolds."""
 import json
 import os
+import re
 from . import db, curriculum
 
 REASONS = [
@@ -15,6 +16,47 @@ def _json(value):
     return json.dumps(value if value is not None else [], ensure_ascii=False)
 
 
+def _grade(value):
+    text = str(value or "").strip()
+    match = re.fullmatch(r"grade\s*(\d{1,2})", text, re.IGNORECASE)
+    return match.group(1) if match else text
+
+
+def _area(value, grade):
+    text = re.sub(r"\s+", " ", str(value or "").strip())
+    key = text.lower()
+    aliases = {
+        "ict skills": "Information and Communication Technology",
+        "information and communication technology": "Information and Communication Technology",
+        "metal technology (listed as metalwork)": "Metal Technology",
+        "wood technology (listed as woodwork)": "Wood Technology",
+        "electrical technology (listed as electricity)": "Electrical Technology",
+        "german (optional)": "German",
+    }
+    if key == "kiswahili (kenya sign language for grade 2 not listed separately)":
+        return "Kiswahili Activities" if _grade(grade) in {"1", "2", "3"} else "Kiswahili Lugha"
+    if key == "kiswahili" and _grade(grade) in {"10", "11", "12"}:
+        return "Kiswahili Lugha"
+    return aliases.get(key, text)
+
+
+def _repair_existing_provisional_names(con):
+    """Align records seeded by earlier package versions with the selector catalogue."""
+    rows = con.execute("SELECT id,grade,learning_area FROM curriculum_document WHERE train_status='AI_PROVISIONAL'").fetchall()
+    for row in rows:
+        grade, area = _grade(row["grade"]), _area(row["learning_area"], row["grade"])
+        if grade == row["grade"] and area == row["learning_area"]:
+            continue
+        official = con.execute(
+            "SELECT id FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) AND is_active=1 AND train_status<>'AI_PROVISIONAL' LIMIT 1",
+            (grade, area),
+        ).fetchone()
+        con.execute(
+            "UPDATE curriculum_document SET grade=?, learning_area=?, family_key=?, is_active=? WHERE id=?",
+            (grade, area, f"{grade}|{area.lower()}", 0 if official else 1, row["id"]),
+        )
+
+
 def seed(con, package_path):
     """Import only missing grade/area families; repeated calls are no-ops."""
     if not package_path or not os.path.exists(package_path):
@@ -27,10 +69,12 @@ def seed(con, package_path):
     # sequence so two workers cannot both observe a missing SHA and collide
     # on curriculum_document.sha256 during startup.
     con.execute("BEGIN IMMEDIATE")
+    _repair_existing_provisional_names(con)
     imported = skipped = unit_count = 0
     indexed_doc_ids = []
     for item in payload.get("records", []):
-        grade, area = str(item.get("grade", "")).strip(), str(item.get("learning_area", "")).strip()
+        grade = _grade(item.get("grade"))
+        area = _area(item.get("learning_area"), grade)
         if not grade or not area:
             continue
         active = con.execute("SELECT id FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) AND is_active=1 LIMIT 1", (grade, area)).fetchone()

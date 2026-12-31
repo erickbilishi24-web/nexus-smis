@@ -1,6 +1,8 @@
 import json
 import os
+import sqlite3
 import tempfile
+import time
 import threading
 import unittest
 
@@ -35,7 +37,7 @@ class ProvisionalSeedTest(unittest.TestCase):
             second = provisional.seed(con, package)
             self.assertEqual(first, {"imported": 1, "skipped": 0, "units": 1})
             self.assertEqual(second, {"imported": 0, "skipped": 1, "units": 0})
-            doc = con.execute("select * from curriculum_document where grade='Grade 12' and learning_area='Biology'").fetchone()
+            doc = con.execute("select * from curriculum_document where grade='12' and learning_area='Biology'").fetchone()
             self.assertEqual((doc["train_status"], doc["needs_review"], doc["is_active"]), ("AI_PROVISIONAL", 1, 1))
             unit = con.execute("select status,generator from teachable_unit").fetchone()
             self.assertEqual(tuple(unit), ("DRAFT_REVIEW_REQUIRED", "AI-provisional"))
@@ -54,13 +56,24 @@ class ProvisionalSeedTest(unittest.TestCase):
             results, errors = [], []
 
             def worker():
-                con = db.connect(db_path)
+                con = None
                 try:
+                    for _ in range(20):
+                        try:
+                            con = db.connect(db_path)
+                            break
+                        except sqlite3.OperationalError as exc:
+                            if "locked" not in str(exc).lower():
+                                raise
+                            time.sleep(0.05)
+                    if con is None:
+                        raise RuntimeError("SQLite remained locked during startup")
                     results.append(provisional.seed(con, package))
                 except BaseException as exc:  # surface worker failures in the test thread
                     errors.append(exc)
                 finally:
-                    con.close()
+                    if con is not None:
+                        con.close()
 
             threads = [threading.Thread(target=worker) for _ in range(2)]
             for thread in threads:
@@ -70,6 +83,21 @@ class ProvisionalSeedTest(unittest.TestCase):
             self.assertEqual(errors, [])
             self.assertEqual(sum(result["imported"] for result in results), 1)
             self.assertEqual(sum(result["skipped"] for result in results), 1)
+
+    def test_grade_and_area_aliases_match_selector_catalogue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            payload = {
+                "format": "nexus-ai-provisional-v1",
+                "records": [{"sha256": "grade11-ict", "grade": "Grade 11", "learning_area": "ICT Skills", "strands": []}],
+            }
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            con = db.connect(os.path.join(tmp, "cbc.sqlite"))
+            provisional.seed(con, package)
+            row = con.execute("select grade,learning_area from curriculum_document where sha256='grade11-ict'").fetchone()
+            self.assertEqual(tuple(row), ("11", "Information and Communication Technology"))
+            con.close()
 
     def test_existing_active_design_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
