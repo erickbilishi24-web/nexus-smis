@@ -16,7 +16,10 @@ def create_app(db_path=None, data_dir=None, testing=False):
     app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="/static")
     app.config.update(MAX_CONTENT_LENGTH=800 * 1024 * 1024, TESTING=testing)
     bootstrap = db.connect(db_path)
-    provisional.seed(bootstrap, os.environ.get("NEXUS_AI_PROVISIONAL_PACKAGE", os.path.join(data_dir, "ai_provisional_curriculum.json")))
+    package = os.environ.get("NEXUS_AI_PROVISIONAL_PACKAGE") or os.path.join(data_dir, "ai_provisional_curriculum.json")
+    if not os.path.exists(package):
+        package = os.path.join(os.path.dirname(HERE), "data", "ai_provisional_curriculum.json")
+    provisional.seed(bootstrap, package)
     bootstrap.close()
     embed_origins = os.environ.get("NEXUS_EMBED_ORIGINS", "*" if auth.open_mode() else "")        # e.g. "https://nexus.example.com" (space separated)
 
