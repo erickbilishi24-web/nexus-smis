@@ -5,9 +5,20 @@ const opt = (v, t, sel) => h("option", { value: v, selected: sel ? true : null }
 const field = (label, node, hint) => h("div", {}, h("label", {}, label), node, hint && h("div", { class: "mut", style: "font-size:12px" }, hint));
 const sel = (items, onchange) => h("select", { onchange }, ...items.map(x => Array.isArray(x) ? opt(x[0], x[1]) : opt(x)));
 const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const canonicalGrade = value => { const m = String(value ?? "").trim().match(/^grade\s*(\d{1,2})$/i); return m ? m[1] : String(value ?? "").trim(); };
+const canonicalArea = (value, grade) => { const text = String(value ?? "").trim().replace(/\s+/g, " "), key = text.toLowerCase(), g = canonicalGrade(grade);
+  if (key === "ict skills" || key === "information and communication technology") return "Information and Communication Technology";
+  if (key === "kiswahili" && ["10", "11", "12"].includes(g)) return "Kiswahili Lugha";
+  if (key === "german (optional)") return "German";
+  if (key.includes("metal technology") && key.includes("metalwork")) return "Metal Technology";
+  if (key.includes("wood technology") && key.includes("woodwork")) return "Wood Technology";
+  if (key.includes("electrical technology") && key.includes("electricity")) return "Electrical Technology";
+  return text;
+};
 
 async function createView() {
-  const [av, sch, cat, cals] = await Promise.all([api("/api/availability"), api("/api/school"), api("/api/catalogue").catch(() => ({})), api("/api/calendar?year=0").catch(() => ({}))]);
+  const [rawAv, sch, cat, cals] = await Promise.all([api("/api/availability"), api("/api/school"), api("/api/catalogue").catch(() => ({})), api("/api/calendar?year=0").catch(() => ({}))]);
+  const av = (Array.isArray(rawAv) ? rawAv : []).map(a => ({ ...a, grade: canonicalGrade(a.grade), learning_area: canonicalArea(a.learning_area, a.grade) }));
   const st = sch.settings || {}, thisYear = +st.year || new Date().getFullYear();
   const typeSel = h("select", { id: "doctype" }, ...DOC_OPTIONS.map(([v, t]) => opt(v, t)));
   const form = h("div", {}), out = h("div", {});
