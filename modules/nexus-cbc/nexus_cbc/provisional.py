@@ -1,0 +1,72 @@
+"""Safe additive seeding for clearly labelled AI-provisional curriculum scaffolds."""
+import json
+import os
+from . import db, curriculum
+
+REASONS = [
+    "AI-generated planning scaffold; not official KICD",
+    "source curriculum tables were not verified",
+    "teacher review required",
+    "suggested lesson counts are provisional planning allocations",
+]
+
+
+def _json(value):
+    return json.dumps(value if value is not None else [], ensure_ascii=False)
+
+
+def seed(con, package_path):
+    """Import only missing grade/area families; repeated calls are no-ops."""
+    if not package_path or not os.path.exists(package_path):
+        return {"imported": 0, "skipped": 0, "units": 0}
+    with open(package_path, encoding="utf-8") as fh:
+        payload = json.load(fh)
+    if payload.get("format") != "nexus-ai-provisional-v1":
+        raise ValueError("unsupported AI-provisional curriculum package")
+    imported = skipped = unit_count = 0
+    for item in payload.get("records", []):
+        grade, area = str(item.get("grade", "")).strip(), str(item.get("learning_area", "")).strip()
+        if not grade or not area:
+            continue
+        active = con.execute("SELECT id FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) AND is_active=1 LIMIT 1", (grade, area)).fetchone()
+        if active:
+            skipped += 1
+            continue
+        sha = item.get("sha256") or f"ai-provisional:{grade}|{area}".lower()
+        existing = con.execute("SELECT id FROM curriculum_document WHERE sha256=? LIMIT 1", (sha,)).fetchone()
+        if existing:
+            skipped += 1
+            continue
+        reasons = item.get("review_reasons") or REASONS
+        cur = con.execute("""INSERT INTO curriculum_document
+            (file_name,zip_member,sha256,grade,learning_area,curriculum_version,pages,status,issues,ingested_at,
+             family_key,version_no,is_active,train_status,needs_review,review_reasons,area_resources,weekly_lessons,teaching_weeks)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (item.get("file_name") or f"AI provisional Grade {grade} {area}.json", item.get("zip_member"), sha,
+             grade, area, "AI-PROVISIONAL", item.get("pages"), "ai_provisional", _json(item.get("issues") or reasons),
+             db.now(), f"{grade}|{area.lower()}", 1, 1, "AI_PROVISIONAL", 1, _json(reasons),
+             _json(item.get("area_resources") or []), item.get("weekly_lessons"), item.get("teaching_weeks")))
+        doc_id = cur.lastrowid
+        strand_ids = {}
+        for strand in item.get("strands", []):
+            cur = con.execute("INSERT INTO strand(doc_id,number,name) VALUES(?,?,?)", (doc_id, str(strand.get("number", "")), strand.get("name", "")))
+            strand_ids[str(strand.get("number", ""))] = cur.lastrowid
+            for sub in strand.get("sub_strands", []):
+                values = (doc_id, cur.lastrowid, sub.get("code") or f"AI.{cur.lastrowid}", sub.get("name", ""), sub.get("raw_name") or sub.get("name", ""),
+                          sub.get("suggested_lessons"), sub.get("allocated_lessons"), "ai_provisional", sub.get("pdf_page_start"), sub.get("pdf_page_end"), sub.get("printed_page_start"),
+                          _json(sub.get("competencies")), _json(sub.get("values_")), _json(sub.get("pcis")), _json(sub.get("links")), sub.get("assessment_methods"), _json(sub.get("resources")), sub.get("non_formal"))
+                sid = con.execute("""INSERT INTO sub_strand(doc_id,strand_id,code,name,raw_name,suggested_lessons,allocated_lessons,lessons_source,pdf_page_start,pdf_page_end,printed_page_start,competencies,values_,pcis,links,assessment_methods,resources,non_formal)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", values).lastrowid
+                for slo in sub.get("slos", []):
+                    con.execute("INSERT INTO slo(sub_strand_id,letter,text,raw_text,kind,pdf_page) VALUES(?,?,?,?,?,?)", (sid, slo.get("letter", ""), slo.get("text", ""), slo.get("raw_text") or slo.get("text", ""), slo.get("kind"), slo.get("pdf_page")))
+                for exp in sub.get("experiences", []):
+                    con.execute("INSERT INTO experience(sub_strand_id,idx,text,raw_text) VALUES(?,?,?,?)", (sid, exp.get("idx", 1), exp.get("text", ""), exp.get("raw_text") or exp.get("text", "")))
+                for kiq in sub.get("kiqs", []):
+                    con.execute("INSERT INTO kiq(sub_strand_id,idx,text) VALUES(?,?,?)", (sid, kiq.get("idx", 1), kiq.get("text", "")))
+                for unit in sub.get("units", []):
+                    con.execute("INSERT INTO teachable_unit(sub_strand_id,seq,title,detail,status,generator,confidence,created_at) VALUES(?,?,?,?,?,?,?,?)", (sid, unit.get("seq", 1), unit.get("title", ""), json.dumps(unit.get("detail") or {}, ensure_ascii=False), "DRAFT_REVIEW_REQUIRED", "AI-provisional", float(unit.get("confidence") or 0.25), db.now()))
+                    unit_count += 1
+        curriculum.index_document(con, doc_id)
+        imported += 1
+    con.commit()
+    return {"imported": imported, "skipped": skipped, "units": unit_count}

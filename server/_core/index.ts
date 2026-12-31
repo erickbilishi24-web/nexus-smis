@@ -9,8 +9,8 @@ import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { getDb } from "../db";
-import { eq } from "drizzle-orm";
-import { schools } from "../../drizzle/schema";
+import { and, eq, isNull, or } from "drizzle-orm";
+import { grades, schoolSettings, schools, subjects, timetableRequirements } from "../../drizzle/schema";
 import { registerDriveRoutes } from "../drive/routes";
 import { serveStatic, setupVite } from "./vite";
 
@@ -29,6 +29,42 @@ function collectRequestBody(req: express.Request) {
     req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
+}
+
+function timetableName(value: unknown) {
+  return String(value || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+function timetableAliases(value: unknown) {
+  const name = timetableName(value);
+  const aliases = new Set([name]);
+  const groups = [
+    ["biology"], ["ict", "ict skills", "information and communication technology"],
+    ["kiswahili", "kiswahili lugha"], ["cre", "christian religious education"],
+    ["mathematics", "maths", "math"], ["physical education", "pe"],
+  ];
+  for (const group of groups) if (group.includes(name)) group.forEach(item => aliases.add(timetableName(item)));
+  return aliases;
+}
+
+async function resolveHostTimetableAllocation(db: Awaited<ReturnType<typeof getDb>>, schoolId: number, gradeValue: unknown, areaValue: unknown) {
+  if (!db || !String(gradeValue || "").trim() || !String(areaValue || "").trim()) return null;
+  const settings = (await db.select({ academicYear: schoolSettings.academicYear }).from(schoolSettings).where(eq(schoolSettings.schoolId, schoolId)).limit(1))[0];
+  if (!settings) return null;
+  const requestedGrade = timetableName(gradeValue).replace(/^grade\s+/, "");
+  const gradeRows = await db.select({ id: grades.id, name: grades.name }).from(grades).where(eq(grades.schoolId, schoolId));
+  const grade = gradeRows.find(row => timetableName(row.name).replace(/^grade\s+/, "") === requestedGrade);
+  if (!grade) return null;
+  const names = timetableAliases(areaValue);
+  const subjectRows = await db.select({ id: subjects.id, name: subjects.name }).from(subjects).where(or(eq(subjects.schoolId, schoolId), isNull(subjects.schoolId)));
+  const subject = subjectRows.find(row => names.has(timetableName(row.name)));
+  if (!subject) return null;
+  const requirement = (await db.select({ periodsPerWeek: timetableRequirements.periodsPerWeek }).from(timetableRequirements).where(and(
+    eq(timetableRequirements.schoolId, schoolId), eq(timetableRequirements.gradeId, grade.id),
+    eq(timetableRequirements.subjectId, subject.id), eq(timetableRequirements.academicYear, Number(settings.academicYear)),
+  )).limit(1))[0];
+  if (!requirement || requirement.periodsPerWeek < 1) return null;
+  return { grade: String(gradeValue), learning_area: String(areaValue), lessons_per_week: requirement.periodsPerWeek, source: "timetable" };
 }
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -76,6 +112,16 @@ async function startServer() {
     if (!db) return res.status(503).send("School directory is unavailable");
     const school = (await db.select({ name: schools.schoolName }).from(schools).where(eq(schools.id, user.schoolId)).limit(1))[0];
     if (!school) return res.status(403).send("No active school workspace is assigned to this account");
+    const body = ["GET", "HEAD"].includes(req.method) ? undefined : await collectRequestBody(req);
+    let requestData: Record<string, unknown> = {};
+    if (body?.length) {
+      try { requestData = JSON.parse(body.toString("utf8")); } catch { requestData = {}; }
+    }
+    const suffix = req.path.replace(/^\/cbc-records/, "") || "/";
+    const gradeValue = req.query.grade || requestData.grade;
+    const areaValue = req.query.learning_area || requestData.learning_area;
+    const timetableAllocation = suffix === "/api/allocation" || suffix === "/api/scheme" || suffix === "/api/scheme/preview"
+      ? await resolveHostTimetableAllocation(db, Number(user.schoolId), gradeValue, areaValue) : null;
     const role = user.role === "admin" ? "admin" : "teacher";
     const identity = signCbcSso({
       school_id: String(user.schoolId),
@@ -83,10 +129,9 @@ async function startServer() {
       user_id: String(user.id),
       name: user.name || user.username || user.email || `User ${user.id}`,
       role,
+      timetable_allocation: timetableAllocation,
       exp: Math.floor(Date.now() / 1000) + 300,
     }, secret);
-    const suffix = req.path.replace(/^\/cbc-records/, "") || "/";
-    const body = ["GET", "HEAD"].includes(req.method) ? undefined : await collectRequestBody(req);
     const headers = new Headers();
     const contentType = req.headers["content-type"];
     if (contentType) headers.set("content-type", Array.isArray(contentType) ? contentType[0] : contentType);

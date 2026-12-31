@@ -2,7 +2,7 @@
 import os, json, threading, tempfile, shutil, re, traceback
 from functools import wraps
 from flask import Flask, request, jsonify, send_file, send_from_directory, g, abort
-from . import db, auth, ingest, curriculum, units, service, schedule, content as K, school as S, providers, config, allocation, papers, trainer, levels, termcal
+from . import db, auth, ingest, curriculum, units, service, schedule, content as K, school as S, providers, config, allocation, papers, trainer, levels, termcal, provisional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("NEXUS_CBC_DATA", "data")
@@ -15,7 +15,9 @@ def create_app(db_path=None, data_dir=None, testing=False):
     reviewed = os.environ.get("NEXUS_REVIEWED_DIR", os.path.join(os.path.dirname(HERE), "data", "reviewed"))
     app = Flask(__name__, static_folder=os.path.join(HERE, "static"), static_url_path="/static")
     app.config.update(MAX_CONTENT_LENGTH=800 * 1024 * 1024, TESTING=testing)
-    db.connect(db_path).close()
+    bootstrap = db.connect(db_path)
+    provisional.seed(bootstrap, os.environ.get("NEXUS_AI_PROVISIONAL_PACKAGE", os.path.join(data_dir, "ai_provisional_curriculum.json")))
+    bootstrap.close()
     embed_origins = os.environ.get("NEXUS_EMBED_ORIGINS", "*" if auth.open_mode() else "")        # e.g. "https://nexus.example.com" (space separated)
 
     def con():
@@ -49,6 +51,7 @@ def create_app(db_path=None, data_dir=None, testing=False):
             con(), payload.get("school_id"), payload.get("school_name"),
             payload.get("user_id"), payload.get("name"), payload.get("role")
         )
+        g.host_timetable_allocation = payload.get("timetable_allocation")
         return service.User(user_id, school_id, role, name)
 
     def need(*roles):
@@ -394,13 +397,16 @@ def create_app(db_path=None, data_dir=None, testing=False):
         out = []
         for d in curriculum.list_documents(con()):
             n = con().execute("SELECT COUNT(*) FROM teachable_unit t JOIN sub_strand s ON s.id=t.sub_strand_id WHERE s.doc_id=?", (d["id"],)).fetchone()[0]
-            if n and levels.is_active(d["grade"], d["learning_area"]): out.append({"grade": d["grade"], "learning_area": d["learning_area"], "version": d["curriculum_version"], "version_no": d["version_no"], "doc_id": d["id"]})
+            if n and levels.is_active(d["grade"], d["learning_area"]): out.append({"grade": d["grade"], "learning_area": d["learning_area"], "version": d["curriculum_version"], "version_no": d["version_no"], "doc_id": d["id"], "provisional": d.get("train_status") == "AI_PROVISIONAL", "source_status": d.get("train_status") or "legacy"})
         return jsonify(out)
 
     def scheme_args(b, sc):
         """Resolve the weekly allocation from the school timetable/configuration - never assumed. Teachers cannot override it."""
         grade, area = b["grade"], b["learning_area"]; src = None
-        try: al = allocation.resolve(con(), g.user.school_id, grade, area); lpw, src = al["lessons_per_week"], al["source"]
+        host = getattr(g, "host_timetable_allocation", None)
+        try:
+            al = host if host and str(host.get("grade")) == str(grade) and str(host.get("learning_area", "")).strip().lower() == str(area).strip().lower() else allocation.resolve(con(), g.user.school_id, grade, area)
+            lpw, src = al["lessons_per_week"], al["source"]
         except allocation.AllocationMissing:
             if b.get("lessons_per_week") and g.user.role != "teacher": lpw, src = int(b["lessons_per_week"]), f"entered by {g.user.name or g.user.id}"
             else: raise
@@ -523,6 +529,8 @@ def create_app(db_path=None, data_dir=None, testing=False):
     @app.get("/api/allocation")
     @need()
     def alloc_one():
+        host = getattr(g, "host_timetable_allocation", None)
+        if host and str(host.get("grade")) == str(request.args.get("grade", "")) and str(host.get("learning_area", "")).strip().lower() == str(request.args.get("learning_area", "")).strip().lower(): return jsonify(host)
         try: return jsonify(allocation.resolve(con(), g.user.school_id, request.args.get("grade", ""), request.args.get("learning_area", "")))
         except allocation.AllocationMissing as e: return jsonify(missing=True, message=str(e))
 

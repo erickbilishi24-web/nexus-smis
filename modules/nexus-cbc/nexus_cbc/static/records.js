@@ -36,7 +36,7 @@ async function createView() {
     gradeSel.value = (grades.find(hasG)) || grades[0];
     const info = h("div", { class: "mut", style: "font-size:12px" });
     const fill = () => { const mine = new Set(av.filter(a => a.grade === gradeSel.value).map(a => a.learning_area)); const lv = areasOfLevel(gradeSel.value); areaSel.replaceChildren(...(lv.length ? lv : []).map(n => { const o = opt(n, n + (((cat[levelName(gradeSel.value)] || { areas: [] }).areas.find(x => x.name === n) || {}).optional ? " (optional language)" : "") + (mine.has(n) ? "" : " (no design uploaded for this grade)")); if (!mine.has(n)) o.disabled = true; return o; })); if (!lv.length) areaSel.replaceChildren(opt("", "(no learning areas uploaded for this level)")); const first = [...mine].sort()[0]; if (first) areaSel.value = first; ver(); };
-    const ver = () => { const a = av.find(x => x.grade === gradeSel.value && x.learning_area === areaSel.value); info.textContent = a ? `Curriculum: ${a.version || ""} (record v${a.version_no})` : ""; };
+    const ver = () => { const a = av.find(x => x.grade === gradeSel.value && x.learning_area === areaSel.value); info.textContent = a ? `Curriculum: ${a.version || ""} (record v${a.version_no})${a.provisional ? " · AI provisional — teacher review required; not official KICD" : ""}` : ""; };
     gradeSel.onchange = () => { fill(); fillCls(); opts.onchange && opts.onchange(); }; areaSel.onchange = () => { ver(); opts.onchange && opts.onchange(); }; fill();
     const cls = h("select");
     const fillCls = () => cls.replaceChildren(opt("", "(default)"), ...(st.classes || []).filter(c => c.name && (!c.grade || c.grade === gradeSel.value)).map(c => opt(c.name)));
@@ -62,7 +62,7 @@ async function createView() {
     const alloc = async () => {
       const b = C.base(); const r = await api(`/api/allocation?grade=${encodeURIComponent(b.grade)}&learning_area=${encodeURIComponent(b.learning_area)}`);
       if (r.missing) { lpw.value = ""; lpw.disabled = ME.role === "teacher"; allocNote.className = "err"; allocNote.textContent = ME.role === "teacher" ? "The weekly lesson allocation for this learning area is not configured. Ask your administrator to enter it (Timetable & calendar)." : "Not configured: enter it here, or save it under Timetable & calendar."; }
-      else { lpw.value = r.lessons_per_week; allocNote.className = "mut"; allocNote.textContent = "From the " + ({ timetable: "school timetable", config: "authorised configuration", admin: "administrator adjustment" }[r.source] || r.source) + (ME.role === "teacher" ? "" : " - you may adjust it as an administrator."); }
+      else { lpw.value = r.lessons_per_week; allocNote.className = "mut"; allocNote.textContent = `${r.lessons_per_week} lesson${r.lessons_per_week === 1 ? "" : "s"} per week from the ` + ({ timetable: "school timetable", config: "authorised configuration", admin: "administrator adjustment" }[r.source] || r.source) + (ME.role === "teacher" ? "" : " - you may adjust it as an administrator."); }
     };
     const calNote = h("div", { class: "mut" }, "");
     const cal = async () => { const c = await api("/api/calendar?year=" + C.base().year); const t = c[C.base().term]; if (t) { weeks.value = t.weeks; halfFill(); half.value = t.half_term_week || ""; calNote.textContent = "Term dates: " + (t.source || t.origin || "") + (t.opens ? ` (${t.opens} to ${t.closes})` : ""); } };

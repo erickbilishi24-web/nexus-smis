@@ -1,0 +1,59 @@
+import json
+import os
+import tempfile
+import unittest
+
+from nexus_cbc import db, provisional
+
+
+class ProvisionalSeedTest(unittest.TestCase):
+    def test_seed_is_idempotent_and_does_not_replace_active_design(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            payload = {
+                "format": "nexus-ai-provisional-v1",
+                "records": [{
+                    "file_name": "AI provisional Grade 12 Biology.json",
+                    "sha256": "seed-biology-v1",
+                    "grade": "Grade 12",
+                    "learning_area": "Biology",
+                    "strands": [{"number": "1", "name": "Living Systems", "sub_strands": [{
+                        "code": "AI.1.1", "name": "Cells", "allocated_lessons": 2,
+                        "resources": ["Microscope"],
+                        "slos": [{"letter": "a", "text": "Identify cells", "kind": "knowledge"}],
+                        "experiences": [{"idx": 1, "text": "Observe a prepared slide"}],
+                        "kiqs": [{"idx": 1, "text": "What makes a cell a living system?"}],
+                        "units": [{"seq": 1, "title": "Cell structures", "detail": {"focus": "cells"}}],
+                    }]}],
+                }],
+            }
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            con = db.connect(os.path.join(tmp, "cbc.sqlite"))
+            first = provisional.seed(con, package)
+            second = provisional.seed(con, package)
+            self.assertEqual(first, {"imported": 1, "skipped": 0, "units": 1})
+            self.assertEqual(second, {"imported": 0, "skipped": 1, "units": 0})
+            doc = con.execute("select * from curriculum_document where grade='Grade 12' and learning_area='Biology'").fetchone()
+            self.assertEqual((doc["train_status"], doc["needs_review"], doc["is_active"]), ("AI_PROVISIONAL", 1, 1))
+            unit = con.execute("select status,generator from teachable_unit").fetchone()
+            self.assertEqual(tuple(unit), ("DRAFT_REVIEW_REQUIRED", "AI-provisional"))
+            con.close()
+
+    def test_existing_active_design_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            payload = {"format": "nexus-ai-provisional-v1", "records": [{"sha256": "new", "grade": "7", "learning_area": "Mathematics", "strands": []}]}
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            con = db.connect(os.path.join(tmp, "cbc.sqlite"))
+            con.execute("insert into curriculum_document(file_name,sha256,grade,learning_area,curriculum_version,status,ingested_at,family_key,version_no,is_active,train_status) values(?,?,?,?,?,?,?,?,?,?,?)", ("official.pdf", "official", "7", "Mathematics", "2024", "extracted", db.now(), "7|mathematics", 1, 1, "extracted"))
+            con.commit()
+            result = provisional.seed(con, package)
+            self.assertEqual(result["imported"], 0)
+            self.assertEqual(con.execute("select count(*) from curriculum_document").fetchone()[0], 1)
+            con.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
