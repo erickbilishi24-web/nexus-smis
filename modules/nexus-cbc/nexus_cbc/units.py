@@ -400,8 +400,41 @@ def resources_for(ctx, unit):
                 if 2 < len(part) <= 40 and part.lower() not in ("learners", "them", "it") and cap(part) not in out: out.append(cap(part))
             if len(out) >= 4: break
         out = out[:4]
-    if not out: out = ["Learner's textbook", "Exercise books"]
+    if not out:
+        subject = " ".join([ctx.get("name", ""), unit.get("title", ""), unit.get("focus", ""), text]).lower()
+        subject_resources = (
+            (r"soil|fertilis|nutrient|pH", ["soil samples", "fertiliser labels", "clean sampling containers", "crop plants"]),
+            (r"irrigat|water conservation|water harvest", ["watering can", "water containers", "irrigation diagrams", "measuring jug"]),
+            (r"vegetative propagation|cutting|graft|layer", ["healthy stem cuttings", "potting containers", "sharp knife (teacher-handled)", "water"]),
+            (r"agroforest|natural regeneration|tree", ["tree seedlings or photographs", "farm boundary sketch", "measuring tape", "manila paper"]),
+            (r"pest|disease|crop protection", ["pest photographs or specimens", "hand lens", "affected crop leaves", "recording sheets"]),
+            (r"crop production structure|construction material|structure", ["wood poles or sticks", "string", "measuring tape", "manila paper"]),
+            (r"agriculture|crop|farm|livestock", ["crop or livestock photographs", "farm tools", "manila paper", "learner's textbook"]),
+        )
+        for pattern, candidates in subject_resources:
+            if re.search(pattern, subject, re.I):
+                out = candidates; break
+    if not out: out = ["Learner's textbook", "Exercise books", "manila paper", "locally available materials"]
     return out
+
+
+def inquiry_for(unit, ctx=None):
+    """Create one specific, reviewable KIQ when the source design has no linked KIQ."""
+    title = str(unit.get("title") or "").strip()
+    focus = str(unit.get("focus") or title).strip()
+    text = f"{title} {focus} {(ctx or {}).get('name', '')}".lower()
+    options = (
+        (r"soil|fertilis|nutrient|pH", f"How can a farmer use {focus.lower()} to improve crop growth without damaging the soil?"),
+        (r"irrigat|water conservation|water harvest", "Which water-conservation method would suit this farm, and why would it reduce water loss?"),
+        (r"vegetative propagation|cutting|graft|layer", f"Why would a farmer choose {focus.lower()} instead of planting seed for this crop?"),
+        (r"agroforest|natural regeneration|tree", f"How can {focus.lower()} help a Kenyan farm produce crops while protecting the soil?"),
+        (r"pest|disease|crop protection", "How can a farmer identify and control a crop pest while protecting useful organisms?"),
+        (r"crop production structure|construction material|structure", f"Which material is most suitable for a {focus.lower()} structure, and what makes it suitable?"),
+        (r"agriculture|crop|farm|livestock", f"How can the farmer apply {focus.lower()} to improve production on a small farm?"),
+    )
+    for pattern, question in options:
+        if re.search(pattern, text, re.I): return question
+    return f"What evidence would show that learners have applied {focus.lower()} correctly?"
 
 
 def store(con, ctx, units, generator, confidence, status="DRAFT", replace=False):

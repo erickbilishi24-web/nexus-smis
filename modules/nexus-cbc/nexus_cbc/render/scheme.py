@@ -48,9 +48,10 @@ def scheme_rows(rows, con=None, covered=None):
                         "assessment": "", "refl": "", "_break": True, "_unit_id": None}); continue
         if r.get("filler"):
             last = r.get("last_slot")
+            topics = _revision_topics(seen, r["wk"], r["lsn"], last)
             out.append({"wk": str(r["wk"]) if r["first_of_week"] else "", "lsn": str(r["lsn"]), "strand": "", "substrand": "End-of-term assessment" if last else "Revision and consolidation",
-                        "outcome": "Revision of: " + "; ".join(seen[-6:]) if seen else "Revision of the work covered this year", "kiq": "", "experience": "The learner is guided to revise the work covered and to correct earlier tasks",
-                        "resources": "Previous exercises, class notes", "assessment": "Written exercise Observation" if not last else "End-of-term written assessment", "refl": "",
+                        "outcome": ("Revision of: " + "; ".join(topics) + f" through a {_revision_mode(r['wk'], r['lsn'])}" if topics else "Revision of the work covered this year"), "kiq": "" if last else _revision_kiq(topics), "experience": _revision_activity(topics, r["wk"], r["lsn"], last),
+                        "resources": ", ".join(_revision_resources(topics, r["wk"], r["lsn"], last)), "assessment": "Written exercise Observation" if not last else "End-of-term written assessment", "refl": "",
                         "_filler": True, "_unit_id": None}); continue
         ctx, u = r["ctx"], r["unit"]
         from ..curriculum import display_label
@@ -69,13 +70,45 @@ def scheme_rows(rows, con=None, covered=None):
             exp = "\n".join(t[:1].lower() + t[1:].rstrip(".") + (suffix if i == len(exp_parts) - 1 else "") for i, t in enumerate(exp_parts))
         else:
             exp = _display_text(d["focus"][:1].lower() + d["focus"][1:])
-        res = ", ".join(d.get("resources") or [])
-        kiq = "\n".join(k["text"] for k in links["kiq"]) or "[REVIEW: no official inquiry question available]"
+        res = ", ".join(d.get("resources") or U.resources_for(ctx, {"title": u["title"], "focus": d["focus"], "exp_idx": [e["idx"] for e in links["exp"]]}))
+        kiq = "\n".join(k["text"] for k in links["kiq"]) or U.inquiry_for({"title": u["title"], "focus": d["focus"]}, ctx)
         out.append({"wk": str(r["wk"]) if r["first_of_week"] else "", "lsn": str(r["lsn"]), "strand": strand_label, "substrand": sub_strand_label,
                     "outcome": LEAD + "\n" + "\n".join(f"{l}) {_display_text(x)}" for l, x in zip("abc", (o["knowledge"], o["skill"], o["attitude"])) if _display_text(x)),
                     "kiq": kiq, "experience": exp, "resources": res, "assessment": _assess(d), "refl": "",
                     "_unit_id": u["id"], "_unit_title": u["title"], "_substrand_id": ctx["id"]})
     return out
+
+
+def _revision_topics(seen, week, lesson, last=False):
+    if not seen: return []
+    n = len(seen); w = int(week) if str(week).isdigit() else 1; l = int(lesson or 1)
+    start = ((w - 1) * 3 + l - 1) % n
+    return [seen[(start + i) % n] for i in range(min(2, n))]
+
+
+def _revision_kiq(topics):
+    if not topics: return "What evidence shows that the learner can apply the work covered?"
+    return "How are the ideas in " + ", ".join(topics) + " connected when solving a practical problem?"
+
+
+def _revision_activity(topics, week, lesson, last=False):
+    if last: return "Learners complete an end-of-term written assessment covering the work taught and explain corrections after marking."
+    mode = _revision_mode(week, lesson)
+    topic_text = ", ".join(topics) if topics else "the work covered"
+    return f"Learners use a {mode} to revisit {topic_text}, answer one application task, compare evidence with a partner, and correct one misconception."
+
+
+def _revision_mode(week, lesson):
+    modes = ["concept-map activity", "station activity", "peer challenge", "practical demonstration"]
+    w = int(week) if str(week).isdigit() else 1; l = int(lesson or 1)
+    return modes[((w - 1) * 3 + l - 1) % len(modes)]
+
+
+def _revision_resources(topics, week=1, lesson=1, last=False):
+    if last: return ["assessment paper", "learner's exercise book", "marking guide"]
+    choices = [["concept-map cards", "class notes", "manila paper"], ["topic cards", "farm samples or photographs", "observation checklist"], ["peer-question cards", "exercise books", "revision worksheet"], ["locally available materials", "class notes", "teacher checklist"]]
+    w = int(week) if str(week).isdigit() else 1; l = int(lesson or 1)
+    return choices[((w - 1) * 3 + l - 1) % len(choices)] if topics else choices[0]
 
 
 def _assess(d):

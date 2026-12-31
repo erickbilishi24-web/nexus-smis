@@ -31,8 +31,8 @@ def heuristic_lesson(ctx, unit, prev_unit, next_unit, links):
     d = unit["detail"]; o = d["outcomes"]
     exps = [e["text"] for e in links["exp"]]
     exp1 = exps[0] if exps else f"{lower1(d['focus'])}"
-    kiq = [k["text"] for k in links["kiq"]] or []
-    res = d.get("resources") or ["Learner's textbook", "Exercise books"]
+    kiq = [k["text"] for k in links["kiq"]] or [U.inquiry_for({"title": unit["title"], "focus": d["focus"]}, ctx)]
+    res = d.get("resources") or U.resources_for(ctx, {"title": unit["title"], "focus": d["focus"], "exp_idx": [e["idx"] for e in links["exp"]]})
     focus = lower1(d["focus"])
     act_text = " ".join(exps) + " " + d["focus"]
     ctxhint = next((h for rx, h in CONTEXT_HINTS if re.search(rx, act_text, re.I)), "")
