@@ -57,6 +57,48 @@ def _repair_existing_provisional_names(con):
         )
 
 
+def _backfill_units(con):
+    """Create review-required planning units where a design has structure but no units."""
+    subs = con.execute("""SELECT s.id,s.name,s.suggested_lessons,s.allocated_lessons,
+        s.resources,st.name AS strand_name FROM sub_strand s
+        JOIN curriculum_document d ON d.id=s.doc_id LEFT JOIN strand st ON st.id=s.strand_id
+        WHERE d.is_active=1 AND NOT EXISTS
+        (SELECT 1 FROM teachable_unit u WHERE u.sub_strand_id=s.id) ORDER BY s.id""").fetchall()
+    created = 0
+    for sub in subs:
+        outcomes = [r["text"] for r in con.execute("SELECT text FROM slo WHERE sub_strand_id=? ORDER BY letter", (sub["id"],))]
+        experiences = [r["text"] for r in con.execute("SELECT text FROM experience WHERE sub_strand_id=? ORDER BY idx", (sub["id"],))]
+        inquiry = [r["text"] for r in con.execute("SELECT text FROM kiq WHERE sub_strand_id=? ORDER BY idx", (sub["id"],))]
+        raw_resources = sub["resources"]
+        try:
+            resources = json.loads(raw_resources) if raw_resources else []
+        except (TypeError, ValueError):
+            resources = [str(raw_resources)] if raw_resources else []
+        if not isinstance(resources, list):
+            resources = [resources]
+        count = max(1, int(sub["suggested_lessons"] or sub["allocated_lessons"] or 1))
+        for seq in range(1, count + 1):
+            title = str(sub["name"] or "Curriculum learning unit")
+            if count > 1:
+                title = f"{title} — Unit {seq} of {count}"
+            detail = {
+                "basis": "AI-derived from the stored strand and sub-strand curriculum context",
+                "strand": sub["strand_name"],
+                "sub_strand": sub["name"],
+                "specific_learning_outcomes": outcomes,
+                "suggested_learning_experiences": experiences,
+                "key_inquiry_questions": inquiry,
+                "resources": resources,
+                "planning_sequence": seq,
+                "planning_units": count,
+            }
+            con.execute("""INSERT OR IGNORE INTO teachable_unit
+                (sub_strand_id,seq,title,detail,status,generator,confidence,created_at)
+                VALUES(?,?,?,?,?,?,?,?)""", (sub["id"], seq, title, _json(detail), "DRAFT_REVIEW_REQUIRED", "AI-provisional", 0.25, db.now()))
+            created += 1
+    return created
+
+
 def seed(con, package_path):
     """Import only missing grade/area families; repeated calls are no-ops."""
     if not package_path or not os.path.exists(package_path):
@@ -120,4 +162,6 @@ def seed(con, package_path):
     con.commit()
     for doc_id in indexed_doc_ids:
         curriculum.index_document(con, doc_id)
+    unit_count += _backfill_units(con)
+    con.commit()
     return {"imported": imported, "skipped": skipped, "units": unit_count}

@@ -102,7 +102,15 @@ def migrate(con):
     for table, cols in NEW_COLUMNS.items():
         have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
         for name, typ in cols:
-            if name not in have: con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
+            if name in have: continue
+            try:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
+            except sqlite3.OperationalError as exc:
+                # Multiple Gunicorn workers can inspect the same pre-migration
+                # schema before one of them adds a column.  The losing worker
+                # may safely continue when SQLite reports that exact race.
+                if "duplicate column name" not in str(exc).lower():
+                    raise
     try: con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS curriculum_fts USING fts5(text, doc_id UNINDEXED, sub_strand_id UNINDEXED, kind UNINDEXED, family UNINDEXED, tokenize='unicode61')")
     except sqlite3.OperationalError: pass            # FTS5 unavailable: retrieval falls back to LIKE
     # existing rows: give them a family and treat the newest per family as the active, trained version (legacy behaviour preserved)

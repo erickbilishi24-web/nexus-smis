@@ -99,6 +99,29 @@ class ProvisionalSeedTest(unittest.TestCase):
             self.assertEqual(tuple(row), ("11", "Information and Communication Technology"))
             con.close()
 
+    def test_structured_design_gets_units_from_curriculum_context(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump({"format": "nexus-ai-provisional-v1", "records": []}, fh)
+            con = db.connect(os.path.join(tmp, "cbc.sqlite"))
+            doc = con.execute("""insert into curriculum_document
+                (file_name,sha256,grade,learning_area,curriculum_version,status,ingested_at,family_key,version_no,is_active,train_status)
+                values(?,?,?,?,?,?,?,?,?,?,?)""", ("official.pdf", "structured-v1", "11", "Biology", "2024", "extracted", db.now(), "11|biology", 1, 1, "extracted")).lastrowid
+            strand = con.execute("insert into strand(doc_id,number,name) values(?,?,?)", (doc, "1", "Living systems")).lastrowid
+            sub = con.execute("""insert into sub_strand
+                (doc_id,strand_id,code,name,suggested_lessons,resources) values(?,?,?,?,?,?)""", (doc, strand, "1.1", "Cells", 2, '["Microscope"]')).lastrowid
+            con.execute("insert into slo(sub_strand_id,letter,text) values(?,?,?)", (sub, "a", "Identify cell structures"))
+            con.execute("insert into experience(sub_strand_id,idx,text) values(?,?,?)", (sub, 1, "Observe a prepared slide"))
+            con.execute("insert into kiq(sub_strand_id,idx,text) values(?,?,?)", (sub, 1, "What makes a cell living?"))
+            con.commit()
+            provisional.seed(con, package)
+            units = con.execute("select title,status,generator from teachable_unit where sub_strand_id=? order by seq", (sub,)).fetchall()
+            self.assertEqual(len(units), 2)
+            self.assertEqual((units[0][1], units[0][2]), ("DRAFT_REVIEW_REQUIRED", "AI-provisional"))
+            self.assertIn("Cells", units[0][0])
+            con.close()
+
     def test_existing_active_design_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = os.path.join(tmp, "package.json")
