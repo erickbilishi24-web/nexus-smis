@@ -1,0 +1,307 @@
+{
+  "row": {
+    "row": 902,
+    "grade": "Grade 10",
+    "learning_area": "Computer Studies",
+    "source_link": "https://kicd.ac.ke/cbc-materials/curriculum-designs/",
+    "note": "AI-generated provisional planning scaffold; official curriculum tables were not source-verified."
+  },
+  "design_summary": "AI-provisional planning scaffold for Grade 10 Computer Studies. It is designed to support draft Schemes of Work and Lesson Plans while the official KICD design remains unavailable for verification. Strands, outcomes, lesson counts and activities are suggested planning content, not official KICD wording.",
+  "strands": [
+    {
+      "name": "Digital Foundations",
+      "sub_strands": [
+        {
+          "name": "Computer systems and devices",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Understand computer systems",
+              "content_focus": "Parts of a computer system, input, processing, output, storage and common digital devices.",
+              "outcomes": [
+                "Knowledge: Identify the main functions of input, processing, output and storage.",
+                "Skill: Match common devices to their functions.",
+                "Attitude: Handle digital equipment carefully and responsibly."
+              ],
+              "activities": [
+                "Classify labelled device cards.",
+                "Trace how a typed message moves through a computer system.",
+                "Inspect available school devices and record safe-use practices."
+              ],
+              "inquiry_question": "How do different parts of a computer system work together to solve a task?",
+              "resources": [
+                "Device pictures",
+                "School computers or phones",
+                "Function cards"
+              ],
+              "assessment": "Learners classify devices and explain the path of one piece of information."
+            }
+          ]
+        },
+        {
+          "name": "Operating systems and file management",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Organise digital work",
+              "content_focus": "Starting and shutting down, folders, file names, saving, retrieving and responsible storage.",
+              "outcomes": [
+                "Knowledge: Explain the purpose of an operating system and folders.",
+                "Skill: Create, name, save and retrieve a file using an agreed structure.",
+                "Attitude: Keep digital work organised and respect shared devices."
+              ],
+              "activities": [
+                "Demonstrate safe start-up and shutdown.",
+                "Create a Grade 10 folder with subject subfolders.",
+                "Practise meaningful file names and backup choices."
+              ],
+              "inquiry_question": "How does good file organisation save time and prevent loss of work?",
+              "resources": [
+                "Computers",
+                "Sample folder plan",
+                "Practice files"
+              ],
+              "assessment": "Learners create and retrieve a correctly named file in the required folder."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Productivity and Communication",
+      "sub_strands": [
+        {
+          "name": "Word processing and document design",
+          "suggested_lessons": 6,
+          "units": [
+            {
+              "title": "Create clear digital documents",
+              "content_focus": "Typing, editing, formatting, tables, page layout, citations and professional documents.",
+              "outcomes": [
+                "Knowledge: Identify features used to format a clear document.",
+                "Skill: Produce a formatted one-page document with a table.",
+                "Attitude: Present accurate and respectful digital work."
+              ],
+              "activities": [
+                "Type and format a short Kenyan community notice.",
+                "Insert a table, heading and page details.",
+                "Peer-review readability, spelling and layout."
+              ],
+              "inquiry_question": "What makes a digital document clear, accurate and useful to its reader?",
+              "resources": [
+                "Word processor",
+                "Sample notice",
+                "Rubric"
+              ],
+              "assessment": "Learners submit a formatted document meeting stated layout criteria."
+            }
+          ]
+        },
+        {
+          "name": "Spreadsheets and data handling",
+          "suggested_lessons": 7,
+          "units": [
+            {
+              "title": "Use a spreadsheet to make decisions",
+              "content_focus": "Data entry, cells, formulas, sorting, charts and interpreting simple school or community data.",
+              "outcomes": [
+                "Knowledge: Explain cells, rows, columns and formulas.",
+                "Skill: Enter data, calculate totals and create a suitable chart.",
+                "Attitude: Value accurate data and honest interpretation."
+              ],
+              "activities": [
+                "Record a class survey such as transport methods or study time.",
+                "Calculate totals and averages with formulas.",
+                "Create and explain a chart without misrepresenting results."
+              ],
+              "inquiry_question": "How can a spreadsheet help us understand information and make a fair decision?",
+              "resources": [
+                "Spreadsheet software",
+                "Survey sheet",
+                "Calculator"
+              ],
+              "assessment": "Learners create a correctly labelled table, formula and chart, then state one finding."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Networks and Online Citizenship",
+      "sub_strands": [
+        {
+          "name": "Computer networks and internet services",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Connect and share information",
+              "content_focus": "Local networks, internet services, browsers, search strategies and responsible information use.",
+              "outcomes": [
+                "Knowledge: Distinguish a local network from the internet.",
+                "Skill: Use a search strategy to locate and compare relevant information.",
+                "Attitude: Use shared networks respectfully and responsibly."
+              ],
+              "activities": [
+                "Map devices connected in a school network.",
+                "Compare two search results for relevance and reliability.",
+                "Discuss safe use of school Wi-Fi and shared accounts."
+              ],
+              "inquiry_question": "How does a network help people share resources while keeping information safe?",
+              "resources": [
+                "Network diagram",
+                "Browser if available",
+                "Search evaluation checklist"
+              ],
+              "assessment": "Learners draw a simple network and justify which source is more useful."
+            }
+          ]
+        },
+        {
+          "name": "Online safety, privacy and digital citizenship",
+          "suggested_lessons": 6,
+          "units": [
+            {
+              "title": "Stay safe and responsible online",
+              "content_focus": "Passwords, privacy, scams, cyberbullying, respectful communication, digital footprint and reporting.",
+              "outcomes": [
+                "Knowledge: Identify common online risks and protective measures.",
+                "Skill: Apply a checklist to a message, link or account scenario.",
+                "Attitude: Communicate respectfully and seek help when unsafe."
+              ],
+              "activities": [
+                "Analyse fictional SMS and social-media scenarios.",
+                "Create a strong-password pattern without revealing real passwords.",
+                "Role-play how to block, report and tell a trusted adult."
+              ],
+              "inquiry_question": "What should a learner do when an online message or request feels unsafe?",
+              "resources": [
+                "Scenario cards",
+                "Safety checklist",
+                "Reporting flowchart"
+              ],
+              "assessment": "Learners choose safe actions for four scenarios and explain each choice."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Programming and Computational Thinking",
+      "sub_strands": [
+        {
+          "name": "Algorithms and problem solving",
+          "suggested_lessons": 6,
+          "units": [
+            {
+              "title": "Plan a solution step by step",
+              "content_focus": "Problems, decomposition, patterns, algorithms, flowcharts and pseudocode.",
+              "outcomes": [
+                "Knowledge: Define an algorithm and identify sequence, selection and repetition.",
+                "Skill: Write or draw an algorithm for a familiar task.",
+                "Attitude: Persist, test ideas and learn from errors."
+              ],
+              "activities": [
+                "Break a school routine into precise steps.",
+                "Represent a decision using a flowchart.",
+                "Test a peer's algorithm and revise ambiguous instructions."
+              ],
+              "inquiry_question": "How can a problem be broken into steps that another person or computer can follow?",
+              "resources": [
+                "Flowchart symbols",
+                "Paper",
+                "Pseudocode examples"
+              ],
+              "assessment": "Learners produce and test a clear flowchart or pseudocode solution."
+            }
+          ]
+        },
+        {
+          "name": "Introduction to coding",
+          "suggested_lessons": 8,
+          "units": [
+            {
+              "title": "Build a small working program",
+              "content_focus": "Variables, input, output, conditions, loops, debugging and simple interactive programs.",
+              "outcomes": [
+                "Knowledge: Explain the role of variables, input and output.",
+                "Skill: Create or modify a short program that responds to input.",
+                "Attitude: Collaborate, credit ideas and improve a program through testing."
+              ],
+              "activities": [
+                "Use a block-based or text-based environment to make a quiz or calculator.",
+                "Test with normal and unexpected inputs.",
+                "Pair-program and record one bug and its correction."
+              ],
+              "inquiry_question": "How can code turn a set of instructions into a useful tool for learners?",
+              "resources": [
+                "Offline coding environment",
+                "Starter program",
+                "Testing checklist"
+              ],
+              "assessment": "Learners demonstrate a working mini-program and explain one correction made."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Information, Data and Society",
+      "sub_strands": [
+        {
+          "name": "Data, information and databases",
+          "suggested_lessons": 6,
+          "units": [
+            {
+              "title": "Turn data into useful information",
+              "content_focus": "Data types, collection, validation, records, fields, sorting and simple database ideas.",
+              "outcomes": [
+                "Knowledge: Distinguish data from information and identify a field and record.",
+                "Skill: Design a small structured data table with validation rules.",
+                "Attitude: Respect accuracy, consent and confidentiality."
+              ],
+              "activities": [
+                "Design a library or school-club data table.",
+                "Identify errors in sample records.",
+                "Discuss which data should not be shared publicly."
+              ],
+              "inquiry_question": "When does collected data become useful information, and who should be allowed to see it?",
+              "resources": [
+                "Sample records",
+                "Spreadsheet or database tool",
+                "Privacy prompts"
+              ],
+              "assessment": "Learners correct a data set and justify two privacy rules."
+            }
+          ]
+        },
+        {
+          "name": "Technology, work and community",
+          "suggested_lessons": 4,
+          "units": [
+            {
+              "title": "Evaluate technology choices",
+              "content_focus": "Benefits, limitations, accessibility, e-waste, technology in Kenyan services and future skills.",
+              "outcomes": [
+                "Knowledge: Give examples of how digital technology supports Kenyan communities.",
+                "Skill: Compare two technology solutions using agreed criteria.",
+                "Attitude: Use technology inclusively and minimise harm."
+              ],
+              "activities": [
+                "Investigate mobile money, digital learning, e-health or agricultural information services.",
+                "Debate benefits and limits using evidence.",
+                "Design a safe e-waste or device-sharing action for school."
+              ],
+              "inquiry_question": "How can technology solve a community problem without creating a bigger one?",
+              "resources": [
+                "Local service examples",
+                "Comparison matrix",
+                "E-waste images"
+              ],
+              "assessment": "Learners recommend one solution and state its benefit, limitation and safeguard."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

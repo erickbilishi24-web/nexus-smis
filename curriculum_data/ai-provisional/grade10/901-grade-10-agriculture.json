@@ -1,0 +1,309 @@
+{
+  "row": {
+    "row": 901,
+    "grade": "Grade 10",
+    "learning_area": "Agriculture",
+    "source_link": "https://kicd.ac.ke/cbc-materials/curriculum-designs/",
+    "note": "AI-generated provisional planning scaffold; official curriculum tables were not source-verified."
+  },
+  "design_summary": "AI-provisional planning scaffold for Grade 10 Agriculture. It is designed to support draft Schemes of Work and Lesson Plans while the official KICD design remains unavailable for verification. Strands, outcomes, lesson counts and activities are suggested planning content, not official KICD wording.",
+  "strands": [
+    {
+      "name": "Foundations of Agriculture",
+      "sub_strands": [
+        {
+          "name": "Agriculture and Kenya's economy",
+          "suggested_lessons": 4,
+          "units": [
+            {
+              "title": "Agriculture in our communities",
+              "content_focus": "The role of crop, livestock and value-added production in Kenyan households and the economy.",
+              "outcomes": [
+                "Knowledge: Describe three agricultural activities common in Kenya.",
+                "Skill: Classify local agricultural activities as crop, livestock or value addition.",
+                "Attitude: Value agriculture as a source of food, income and employment."
+              ],
+              "activities": [
+                "Interview a school worker or farmer about one agricultural activity.",
+                "Map agricultural activities in the learners' county using local examples.",
+                "Discuss how tea, maize, dairy, horticulture or poultry support livelihoods."
+              ],
+              "inquiry_question": "How does agriculture support families and communities in Kenya?",
+              "resources": [
+                "County agriculture examples",
+                "Manila paper",
+                "Interview prompts"
+              ],
+              "assessment": "Learners classify five local activities and explain one economic benefit."
+            }
+          ]
+        },
+        {
+          "name": "Farm safety and sustainable practice",
+          "suggested_lessons": 3,
+          "units": [
+            {
+              "title": "Safe and responsible farming",
+              "content_focus": "Basic safety, hygiene, environmental care and responsible use of farm resources.",
+              "outcomes": [
+                "Knowledge: State four safety rules for farm work.",
+                "Skill: Demonstrate safe handling and storage of a selected farm tool.",
+                "Attitude: Show responsibility for people, animals and the environment."
+              ],
+              "activities": [
+                "Inspect tools and identify safe and unsafe features.",
+                "Role-play safe movement, protective clothing and handwashing on a farm.",
+                "Design a short safety poster for a school garden."
+              ],
+              "inquiry_question": "How can a farm be productive without harming people or the environment?",
+              "resources": [
+                "Clean farm tools",
+                "Protective clothing",
+                "Poster paper"
+              ],
+              "assessment": "Learners demonstrate a safe procedure and identify two environmental safeguards."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Soil and Water Management",
+      "sub_strands": [
+        {
+          "name": "Soil properties and fertility",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Know our soils",
+              "content_focus": "Texture, colour, drainage, organic matter and fertility of common Kenyan soils.",
+              "outcomes": [
+                "Knowledge: Identify properties used to describe soil.",
+                "Skill: Carry out a simple soil comparison using local samples.",
+                "Attitude: Appreciate soil as a resource that requires care."
+              ],
+              "activities": [
+                "Collect soil samples from two safe locations.",
+                "Compare texture, colour and water retention in groups.",
+                "Relate observations to crops grown in the locality."
+              ],
+              "inquiry_question": "Why do different soils support different crops?",
+              "resources": [
+                "Local soil samples",
+                "Clear jars",
+                "Water",
+                "Observation sheet"
+              ],
+              "assessment": "Learners record observations in a table and recommend one suitable crop."
+            }
+          ]
+        },
+        {
+          "name": "Soil and water conservation",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Keep soil and water on the farm",
+              "content_focus": "Erosion causes, conservation measures, water harvesting and efficient use of water.",
+              "outcomes": [
+                "Knowledge: Explain two causes of soil erosion.",
+                "Skill: Design a simple soil or water conservation measure.",
+                "Attitude: Commit to preventing waste and erosion."
+              ],
+              "activities": [
+                "Make a mini erosion model using soil and water.",
+                "Compare mulching, terraces, grass strips and contour practices.",
+                "Plan water harvesting for a school garden."
+              ],
+              "inquiry_question": "Which conservation method would work best on our school land, and why?",
+              "resources": [
+                "Soil tray",
+                "Watering can",
+                "Leaves or grass",
+                "Stones"
+              ],
+              "assessment": "Learners explain the model result and draw a labelled conservation plan."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Crop Production",
+      "sub_strands": [
+        {
+          "name": "Crop selection and planning",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Plan a useful crop enterprise",
+              "content_focus": "Factors affecting crop selection, local seasons, climate, market and household needs.",
+              "outcomes": [
+                "Knowledge: List factors considered when selecting a crop.",
+                "Skill: Prepare a simple crop enterprise plan.",
+                "Attitude: Make choices that balance food, income and environmental care."
+              ],
+              "activities": [
+                "Compare crops grown in the county and their uses.",
+                "Use a seasonal calendar to plan planting.",
+                "Prepare a small crop enterprise plan using locally available information."
+              ],
+              "inquiry_question": "How can a farmer choose a crop that meets both household and market needs?",
+              "resources": [
+                "Seasonal calendar",
+                "Seed packets or pictures",
+                "Enterprise-plan template"
+              ],
+              "assessment": "Learners produce a plan naming crop, purpose, season, inputs and expected market."
+            }
+          ]
+        },
+        {
+          "name": "Crop husbandry",
+          "suggested_lessons": 8,
+          "units": [
+            {
+              "title": "Grow and care for crops",
+              "content_focus": "Land preparation, planting, spacing, weeding, nutrition, pest management and harvesting.",
+              "outcomes": [
+                "Knowledge: Sequence key crop husbandry operations.",
+                "Skill: Demonstrate or simulate correct spacing, planting or weeding.",
+                "Attitude: Show care and persistence in crop management."
+              ],
+              "activities": [
+                "Arrange operation cards in the correct order.",
+                "Measure planting spacing in a school garden or model plot.",
+                "Identify safe, environmentally responsible pest-control choices."
+              ],
+              "inquiry_question": "What should a farmer do at each stage to keep a crop healthy?",
+              "resources": [
+                "Operation cards",
+                "String and ruler",
+                "Seeds or sample containers"
+              ],
+              "assessment": "Learners sequence operations and demonstrate one selected practice correctly."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Livestock Production",
+      "sub_strands": [
+        {
+          "name": "Livestock types and breeds",
+          "suggested_lessons": 4,
+          "units": [
+            {
+              "title": "Choose livestock for a purpose",
+              "content_focus": "Types, uses, breed characteristics and selection for local conditions.",
+              "outcomes": [
+                "Knowledge: Identify livestock kept in Kenya and their products.",
+                "Skill: Compare two livestock choices using stated criteria.",
+                "Attitude: Show concern for animal welfare."
+              ],
+              "activities": [
+                "Use pictures or local observations to classify livestock.",
+                "Compare dairy goats, indigenous poultry or cattle for a stated purpose.",
+                "Discuss shelter, feed and humane handling."
+              ],
+              "inquiry_question": "Why might a farmer choose one livestock type instead of another?",
+              "resources": [
+                "Livestock photographs",
+                "Local breed information",
+                "Comparison chart"
+              ],
+              "assessment": "Learners complete a comparison and justify one choice."
+            }
+          ]
+        },
+        {
+          "name": "Livestock feeds, housing and health",
+          "suggested_lessons": 7,
+          "units": [
+            {
+              "title": "Keep animals healthy and productive",
+              "content_focus": "Basic feed groups, clean housing, disease prevention and routine care.",
+              "outcomes": [
+                "Knowledge: Name components of a balanced livestock ration.",
+                "Skill: Design a simple clean housing or feeding routine.",
+                "Attitude: Demonstrate responsible animal care."
+              ],
+              "activities": [
+                "Sort locally available feeds into broad groups.",
+                "Inspect a model housing plan for ventilation, drainage and safety.",
+                "Create a weekly care timetable for poultry or dairy animals."
+              ],
+              "inquiry_question": "How do feed, housing and hygiene affect livestock health?",
+              "resources": [
+                "Feed samples or pictures",
+                "Housing diagrams",
+                "Care timetable"
+              ],
+              "assessment": "Learners identify improvements in a housing diagram and explain their effect."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Agricultural Economics and Value Addition",
+      "sub_strands": [
+        {
+          "name": "Farm records and budgeting",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Use records to make decisions",
+              "content_focus": "Simple farm records, costs, income, profit and responsible decision-making.",
+              "outcomes": [
+                "Knowledge: Distinguish costs, income and profit.",
+                "Skill: Prepare a simple farm budget from given figures.",
+                "Attitude: Value honesty and accurate record keeping."
+              ],
+              "activities": [
+                "Use a small poultry or vegetable enterprise example in Kenyan shillings.",
+                "Calculate total cost, income and simple profit in pairs.",
+                "Discuss why records help a farmer make decisions."
+              ],
+              "inquiry_question": "How can records help a farmer know whether an enterprise is worthwhile?",
+              "resources": [
+                "Calculator",
+                "Sample price list",
+                "Budget worksheet"
+              ],
+              "assessment": "Learners complete and interpret a simple enterprise budget."
+            }
+          ]
+        },
+        {
+          "name": "Value addition and markets",
+          "suggested_lessons": 5,
+          "units": [
+            {
+              "title": "Improve and market farm products",
+              "content_focus": "Cleaning, grading, packaging, processing, branding, market information and consumer safety.",
+              "outcomes": [
+                "Knowledge: Give examples of value addition for Kenyan farm products.",
+                "Skill: Design packaging or a market plan for one product.",
+                "Attitude: Promote quality, safety and fair dealing."
+              ],
+              "activities": [
+                "Compare raw and value-added products such as milk, fruit, cereals or poultry.",
+                "Design a label showing product, quantity, date and safe handling.",
+                "Role-play a farmer, trader and consumer negotiating a fair price."
+              ],
+              "inquiry_question": "How can value addition increase the usefulness and value of a farm product?",
+              "resources": [
+                "Clean containers",
+                "Sample labels",
+                "Market price cards"
+              ],
+              "assessment": "Learners present a safe, informative package or market plan."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
