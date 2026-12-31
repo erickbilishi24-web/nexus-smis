@@ -29,7 +29,7 @@ while :; do
     echo "CBC service exited before readiness" >&2
     exit 1
   fi
-  if /opt/venv/bin/python -c 'import socket; s=socket.create_connection(("127.0.0.1", 5050), 1); s.close()'; then
+  if /opt/venv/bin/python -c 'import os, socket; s=socket.create_connection(("127.0.0.1", int(os.environ["PORT_CBC"])), 1); s.close()'; then
     break
   fi
   attempt=$((attempt + 1))

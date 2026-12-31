@@ -1,5 +1,9 @@
 pdfplumber>=0.11
 python-docx>=1.1
 flask>=3.0
+joblib>=1.4
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.4
 # PDF export: LibreOffice (soffice) must be installed on the server
 # Optional AI generation: set ANTHROPIC_API_KEY (no SDK needed)

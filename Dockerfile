@@ -28,7 +28,9 @@ RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir -r modules/nexus-cbc/requirements.txt gunicorn
 
 COPY . .
-RUN pnpm build && chmod +x /app/start-production.sh
+RUN /opt/venv/bin/python -c 'import flask, joblib, numpy, pdfplumber, scipy, sklearn; print("CBC Python dependencies OK")' \
+    && pnpm build \
+    && chmod +x /app/start-production.sh
 
 EXPOSE 3000
 CMD ["/app/start-production.sh"]
