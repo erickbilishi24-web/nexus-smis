@@ -29,6 +29,8 @@ class DocumentQualityTest(unittest.TestCase):
         self.assertTrue(all(row["kiq"] and row["resources"] for row in result))
         self.assertGreater(len({row["experience"] for row in result}), 1)
         self.assertGreater(len({row["outcome"] for row in result}), 1)
+        self.assertTrue(all(row["substrand"] != "Revision and consolidation" for row in result))
+        self.assertTrue(any(row["substrand"].startswith("Applied practice:") for row in result))
 
     def test_outcome_category_labels_are_not_shown_in_scheme_cells(self):
         rows = [{

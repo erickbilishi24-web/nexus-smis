@@ -118,6 +118,17 @@ def _repair_generated_content(content):
                     row["kiq"] = "What evidence shows that learners can apply the work covered?"
                 else:
                     row["kiq"] = U.inquiry_for({"title": title, "focus": focus}, {"name": row.get("strand", "")})
+            if row.get("_filler") and str(row.get("substrand") or "").strip().lower() == "revision and consolidation":
+                old_outcome = str(row.get("outcome") or "")
+                topics = old_outcome.replace("Revision of:", "", 1).split(" through a ", 1)[0].strip(" .;:")
+                row["substrand"] = f"Applied practice: {topics}" if topics else "Applied learning workshop"
+                topic_list = topics or "the work covered"
+                mode = R_scheme._revision_mode(row.get("wk", 1), row.get("lsn", 1))
+                row["outcome"] = f"Learners connect {topic_list} through a {mode}."
+                row["experience"] = f"Learners use a {mode} to connect {topic_list}, complete one application task, compare evidence with a partner, and correct one misconception."
+                row["resources"] = str(row.get("resources") or "").replace("revision worksheet", "practice worksheet")
+            elif row.get("_filler") and str(row.get("substrand") or "").strip().lower() == "end-of-term assessment" and str(row.get("outcome") or "").startswith("Revision of:"):
+                row["outcome"] = "Learners demonstrate understanding of the work taught and explain corrections after assessment."
     if content.get("kind") == "lesson_plan" or "lesson" in content:
         lesson = content.get("lesson") or {}
         kiq = lesson.get("kiq") or []
