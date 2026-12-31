@@ -102,6 +102,46 @@ def _backfill_units(con):
     return created
 
 
+def _repair_unit_details(con):
+    """Make older AI units compatible with every professional-document renderer."""
+    rows = con.execute("""SELECT u.id,u.detail,u.title,u.sub_strand_id FROM teachable_unit u
+        JOIN sub_strand s ON s.id=u.sub_strand_id JOIN curriculum_document d ON d.id=s.doc_id
+        WHERE d.is_active=1 AND lower(COALESCE(u.generator,''))='ai-provisional'""").fetchall()
+    repaired = 0
+    for row in rows:
+        try:
+            detail = json.loads(row["detail"] or "{}") or {}
+        except (TypeError, ValueError):
+            detail = {}
+        slos = con.execute("SELECT letter,text,kind FROM slo WHERE sub_strand_id=? ORDER BY letter", (row["sub_strand_id"],)).fetchall()
+        texts = [str(s["text"] or "").strip() for s in slos if str(s["text"] or "").strip()]
+        by_kind = {str(s["kind"] or "").lower(): str(s["text"] or "").strip() for s in slos if str(s["text"] or "").strip()}
+        source = detail.get("specific_learning_outcomes") or texts
+        if not isinstance(source, list): source = [str(source)]
+        outcomes = detail.get("outcomes") if isinstance(detail.get("outcomes"), dict) else {}
+        outcomes.setdefault("knowledge", by_kind.get("knowledge") or (source[0] if source else f"Explain the main ideas in {row['title']}"))
+        outcomes.setdefault("skill", by_kind.get("skill") or (source[1] if len(source) > 1 else outcomes["knowledge"]))
+        outcomes.setdefault("attitude", by_kind.get("attitudinal") or by_kind.get("attitude") or (source[2] if len(source) > 2 else "Work cooperatively and responsibly during the learning activity"))
+        exps = [r["text"] for r in con.execute("SELECT text FROM experience WHERE sub_strand_id=? ORDER BY idx", (row["sub_strand_id"],))]
+        kiqs = [r["text"] for r in con.execute("SELECT text FROM kiq WHERE sub_strand_id=? ORDER BY idx", (row["sub_strand_id"],))]
+        changed = False
+        defaults = {
+            "focus": row["title"], "outcomes": outcomes, "specific_learning_outcomes": source,
+            "activities": exps, "suggested_learning_experiences": exps, "kiq": kiqs,
+            "key_inquiry_questions": kiqs, "inquiry_question": kiqs[0] if kiqs else "",
+            "resources": detail.get("resources") or [], "assessment_kind": "written",
+            "stage": "AI provisional", "enum": None, "slo_letters": [s["letter"] for s in slos],
+            "exp_idx": [i + 1 for i in range(len(exps))], "kiq_idx": [i + 1 for i in range(len(kiqs))],
+        }
+        for key, value in defaults.items():
+            if key not in detail or detail[key] in (None, "", []): detail[key] = value; changed = True
+        if detail.get("outcomes") != outcomes: detail["outcomes"] = outcomes; changed = True
+        if changed:
+            con.execute("UPDATE teachable_unit SET detail=?, status='DRAFT_REVIEW_REQUIRED', generator='AI-provisional' WHERE id=?", (_json(detail), row["id"]))
+            repaired += 1
+    return repaired
+
+
 def seed(con, package_path):
     """Import only missing grade/area families; repeated calls are no-ops."""
     if not package_path or not os.path.exists(package_path):
@@ -166,5 +206,6 @@ def seed(con, package_path):
     for doc_id in indexed_doc_ids:
         curriculum.index_document(con, doc_id)
     unit_count += _backfill_units(con)
+    _repair_unit_details(con)
     con.commit()
     return {"imported": imported, "skipped": skipped, "units": unit_count}
