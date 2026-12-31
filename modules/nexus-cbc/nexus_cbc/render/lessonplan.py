@@ -1,6 +1,6 @@
 from docx.shared import Pt, Cm
 from . import common as C
-from .. import config
+from .. import config, units as U
 
 F = 12
 
@@ -27,8 +27,7 @@ def build(content, path, layout=None):
     p.add_run("By the end of the lesson, the learner should be able to:")
     C.numbered(d, L["outcomes"], "alpha", F)
     C.heading(d, "KEY INQUIRY QUESTION (S)", F)
-    if L["kiq"]: C.numbered(d, L["kiq"], "alpha", F)
-    else: C.para(d, "[REVIEW: no official inquiry question available for this sub-strand]", F, italic=True)
+    C.numbered(d, L["kiq"] or [U.inquiry_for({"title": L.get("title", "the lesson"), "focus": m.get("substrand") or L.get("title", "the lesson")}, {"name": m.get("learning_area", "")})], "alpha", F)
     C.heading(d, "LEARNING RESOURCES", F)
     if m.get("textbook_ref"): C.para(d, m["textbook_ref"], F)
     C.para(d, ", ".join(L["resources"]), F)
@@ -67,7 +66,7 @@ def build_sample(content, path):
     lab("SPECIFIC LEARNING OUTCOMES: ", "by the end of the lesson, the learner should be able to:")
     for l, x in zip("abc", L["outcomes"]): C.para(d, f"{l}) {x}", F)
     lab("KEY INQUIRY QUESTION (S)")
-    for x in L["kiq"] or ["[REVIEW: no official inquiry question available for this sub-strand]"]: C.para(d, x, F)
+    for x in L["kiq"] or [U.inquiry_for({"title": L.get("title", "the lesson"), "focus": m.get("substrand") or L.get("title", "the lesson")}, {"name": m.get("learning_area", "")})]: C.para(d, x, F)
     lab("LEARNING RESOURCES")
     if m.get("textbook_ref"): C.para(d, m["textbook_ref"], F)
     C.para(d, ", ".join(L["resources"]), F)

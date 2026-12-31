@@ -2,6 +2,7 @@ import unittest
 
 from nexus_cbc import units
 from nexus_cbc.render.scheme import scheme_rows
+from nexus_cbc.service import _repair_generated_content
 
 
 class DocumentQualityTest(unittest.TestCase):
@@ -28,6 +29,12 @@ class DocumentQualityTest(unittest.TestCase):
         self.assertTrue(all(row["kiq"] and row["resources"] for row in result))
         self.assertGreater(len({row["experience"] for row in result}), 1)
         self.assertGreater(len({row["outcome"] for row in result}), 1)
+
+    def test_saved_legacy_warning_is_repaired_on_load(self):
+        content = {"kind": "scheme", "rows": [{"kiq": "[REVIEW: no official inquiry question available]", "_unit_title": "Formal Presentations", "substrand": "Formal Presentations", "strand": "Oral Communication"}]}
+        repaired = _repair_generated_content(content)
+        self.assertNotIn("[REVIEW:", repaired["rows"][0]["kiq"])
+        self.assertIn("formal presentations", repaired["rows"][0]["kiq"].lower())
 
 
 if __name__ == "__main__":

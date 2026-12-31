@@ -104,11 +104,37 @@ def _save(con, user, kind, title, content, term=None, year=None, sub_strand_id=N
     return did
 
 
+def _repair_generated_content(content):
+    """Remove obsolete missing-KIQ placeholders from old drafts at the read/export boundary."""
+    if not isinstance(content, dict): return content
+    if content.get("kind") == "scheme":
+        for row in content.get("rows", []):
+            if not isinstance(row, dict): continue
+            kiq = str(row.get("kiq") or "")
+            if "[REVIEW:" in kiq or not kiq.strip():
+                title = row.get("_unit_title") or row.get("substrand") or "the lesson focus"
+                focus = row.get("substrand") or title
+                if row.get("_filler"):
+                    row["kiq"] = "What evidence shows that learners can apply the work covered?"
+                else:
+                    row["kiq"] = U.inquiry_for({"title": title, "focus": focus}, {"name": row.get("strand", "")})
+    if content.get("kind") == "lesson_plan" or "lesson" in content:
+        lesson = content.get("lesson") or {}
+        kiq = lesson.get("kiq") or []
+        if not kiq or any("[REVIEW:" in str(x) for x in kiq):
+            meta = content.get("meta") or {}
+            lesson["kiq"] = [U.inquiry_for({"title": lesson.get("title") or meta.get("substrand", "the lesson"), "focus": meta.get("substrand") or lesson.get("title")}, {"name": meta.get("learning_area", "")})]
+        if not lesson.get("resources"):
+            meta = content.get("meta") or {}
+            lesson["resources"] = U.resources_for({"name": meta.get("learning_area", ""), "resources": "", "area_resources": None, "exps": []}, {"title": lesson.get("title", "the lesson"), "focus": lesson.get("title", "the lesson"), "exp_idx": []})
+    return content
+
+
 def get_document(con, user, doc_id):
     r = con.execute("SELECT * FROM document WHERE id=?", (doc_id,)).fetchone()
     if not r or r["school_id"] != user.school_id: raise PermissionDenied("document not found in your school")
     if user.role == "teacher" and r["owner"] != user.id: raise PermissionDenied("not your document")
-    d = dict(r); d["content"] = db.unj(d["content"]); return d
+    d = dict(r); d["content"] = _repair_generated_content(db.unj(d["content"])); return d
 
 
 def list_documents(con, user, kind=None):
