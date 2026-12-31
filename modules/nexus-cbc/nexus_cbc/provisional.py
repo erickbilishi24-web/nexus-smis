@@ -142,6 +142,46 @@ def _repair_unit_details(con):
     return repaired
 
 
+def _backfill_unit_gaps(con):
+    """Expand incomplete AI-provisional sub-strands to their allocated lesson count."""
+    rows = con.execute("""SELECT s.id,s.name,s.suggested_lessons,s.allocated_lessons,s.resources, d.grade,d.learning_area
+        FROM sub_strand s JOIN curriculum_document d ON d.id=s.doc_id
+        WHERE d.is_active=1 AND d.train_status='AI_PROVISIONAL'""").fetchall()
+    created = 0
+    for sub in rows:
+        expected = max(1, int(sub["suggested_lessons"] or sub["allocated_lessons"] or 1))
+        existing = con.execute("SELECT COUNT(*) FROM teachable_unit WHERE sub_strand_id=?", (sub["id"],)).fetchone()[0]
+        if existing >= expected: continue
+        slos = con.execute("SELECT letter,text,kind,id FROM slo WHERE sub_strand_id=? ORDER BY letter", (sub["id"],)).fetchall()
+        exps = con.execute("SELECT idx,text,id FROM experience WHERE sub_strand_id=? ORDER BY idx", (sub["id"],)).fetchall()
+        kiqs = con.execute("SELECT idx,text,id FROM kiq WHERE sub_strand_id=? ORDER BY idx", (sub["id"],)).fetchall()
+        by_kind = {str(s["kind"] or "").lower(): str(s["text"] or "").strip() for s in slos if str(s["text"] or "").strip()}
+        knowledge = by_kind.get("knowledge") or (str(slos[0]["text"]) if slos else f"Explain the main ideas in {sub['name']}")
+        skill = by_kind.get("skill") or (str(slos[1]["text"]) if len(slos) > 1 else knowledge)
+        attitude = by_kind.get("attitudinal") or by_kind.get("attitude") or (str(slos[2]["text"]) if len(slos) > 2 else "Work carefully and responsibly during the learning activity")
+        raw_resources = sub["resources"]
+        try: resources = json.loads(raw_resources) if raw_resources else []
+        except (TypeError, ValueError): resources = [str(raw_resources)] if raw_resources else []
+        if not isinstance(resources, list): resources = [resources]
+        for seq in range(existing + 1, expected + 1):
+            exp = exps[(seq - 1) % len(exps)] if exps else None
+            focus = str(exp["text"] if exp and exp["text"] else sub["name"]).strip().rstrip(".")
+            title = f"{sub['name']} — Unit {seq} of {expected}"
+            detail = {"focus": focus, "outcomes": {"knowledge": knowledge, "skill": skill, "attitude": attitude},
+                      "resources": resources, "activities": [e["text"] for e in exps],
+                      "suggested_learning_experiences": [e["text"] for e in exps], "kiq": [k["text"] for k in kiqs],
+                      "key_inquiry_questions": [k["text"] for k in kiqs], "inquiry_question": kiqs[0]["text"] if kiqs else "",
+                      "assessment_kind": "practical" if exp and re.search(r"test|investigate|measure|use|construct|perform", focus, re.I) else "written",
+                      "stage": "AI provisional", "planning_sequence": seq, "planning_units": expected}
+            uid = con.execute("""INSERT INTO teachable_unit(sub_strand_id,seq,title,detail,status,generator,confidence,created_at)
+                VALUES(?,?,?,?,?,?,?,?)""", (sub["id"], seq, title, _json(detail), "DRAFT_REVIEW_REQUIRED", "AI-provisional", 0.25, db.now())).lastrowid
+            for s in slos: con.execute("INSERT OR IGNORE INTO unit_slo VALUES(?,?,?)", (uid, s["id"], "ai_mapped"))
+            if exp: con.execute("INSERT OR IGNORE INTO unit_experience VALUES(?,?,?)", (uid, exp["id"], "ai_mapped"))
+            for k in kiqs: con.execute("INSERT OR IGNORE INTO unit_kiq VALUES(?,?)", (uid, k["id"]))
+            created += 1
+    return created
+
+
 def seed(con, package_path):
     """Import only missing grade/area families; repeated calls are no-ops."""
     if not package_path or not os.path.exists(package_path):
@@ -205,7 +245,9 @@ def seed(con, package_path):
     con.commit()
     for doc_id in indexed_doc_ids:
         curriculum.index_document(con, doc_id)
+    con.execute("BEGIN IMMEDIATE")
     unit_count += _backfill_units(con)
+    unit_count += _backfill_unit_gaps(con)
     _repair_unit_details(con)
     con.commit()
     return {"imported": imported, "skipped": skipped, "units": unit_count}
