@@ -56,6 +56,15 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerDriveRoutes(app);
+  app.get("/_app/health", async (_req, res) => {
+    const serviceUrl = (process.env.NEXUS_CBC_URL || "http://127.0.0.1:5050").replace(/\/$/, "");
+    try {
+      await fetch(`${serviceUrl}/api/health`, { signal: AbortSignal.timeout(1500) });
+      return res.status(200).json({ ok: true, service: "nexus", cbc: "reachable" });
+    } catch {
+      return res.status(503).json({ ok: false, service: "nexus", cbc: "unavailable" });
+    }
+  });
   const proxyCbc = async (req: express.Request, res: express.Response) => {
     const context = await createContext({ req, res, info: undefined as never });
     const user = context.user;
@@ -83,7 +92,12 @@ async function startServer() {
     if (contentType) headers.set("content-type", Array.isArray(contentType) ? contentType[0] : contentType);
     headers.set("x-nexus-token", identity);
     const query = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
-    const upstream = await fetch(`${serviceUrl}${suffix}${query}`, { method: req.method, headers, body: body as unknown as BodyInit | undefined, redirect: "manual" });
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${serviceUrl}${suffix}${query}`, { method: req.method, headers, body: body as unknown as BodyInit | undefined, redirect: "manual" });
+    } catch {
+      return res.status(503).send("CBC service unavailable");
+    }
     const responseType = upstream.headers.get("content-type") || "application/octet-stream";
     res.status(upstream.status).setHeader("Content-Type", responseType);
     if (suffix === "/" && responseType.includes("text/html")) {
