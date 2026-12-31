@@ -73,7 +73,7 @@ def scheme_rows(rows, con=None, covered=None):
         res = ", ".join(d.get("resources") or U.resources_for(ctx, {"title": u["title"], "focus": d["focus"], "exp_idx": [e["idx"] for e in links["exp"]]}))
         kiq = "\n".join(k["text"] for k in links["kiq"]) or U.inquiry_for({"title": u["title"], "focus": d["focus"]}, ctx)
         out.append({"wk": str(r["wk"]) if r["first_of_week"] else "", "lsn": str(r["lsn"]), "strand": strand_label, "substrand": sub_strand_label,
-                    "outcome": LEAD + "\n" + "\n".join(f"{l}) {_display_text(x)}" for l, x in zip("abc", (o["knowledge"], o["skill"], o["attitude"])) if _display_text(x)),
+                    "outcome": LEAD + "\n" + "\n".join(f"{l}) {C.clean_outcome_label(_display_text(x))}" for l, x in zip("abc", (o["knowledge"], o["skill"], o["attitude"])) if C.clean_outcome_label(_display_text(x))),
                     "kiq": kiq, "experience": exp, "resources": res, "assessment": _assess(d), "refl": "",
                     "_unit_id": u["id"], "_unit_title": u["title"], "_substrand_id": ctx["id"]})
     return out
@@ -121,7 +121,7 @@ def build(content, path, layout=None):
     layout = layout or config.DEFAULT_SCHEME_LAYOUT
     cols = config.SCHEME_LAYOUTS[layout]
     m = content["meta"]
-    d = C.new_doc(landscape=True, margin=0.9)
+    d = C.new_doc(landscape=True, margin=0.55)
     C.header(d, m.get("school_name"), m.get("logo_path"), content["status"], f"v{content.get('version', 1)}")
     p = d.add_paragraph(); r = p.add_run(f"{m['learning_area'].upper()} SCHEMES OF WORK GRADE {m['grade']}"); r.bold = True; r.font.size = Pt(14)
     p2 = d.add_paragraph()
@@ -129,11 +129,12 @@ def build(content, path, layout=None):
     r.bold = True; r.font.size = Pt(10)
     widths = [config.SCHEME_WIDTHS[k] for k, _ in cols]
     t = d.add_table(rows=1, cols=len(cols)); C.borders(t)
-    for i, (k, h) in enumerate(cols): C.cell_text(t.rows[0].cells[i], h, 9, True, WD_ALIGN_PARAGRAPH.CENTER)
+    for i, (k, h) in enumerate(cols): C.cell_text(t.rows[0].cells[i], h, 8, True, WD_ALIGN_PARAGRAPH.CENTER)
     C.repeat_header(t.rows[0])
     prev_strand = None
     for row in content["rows"]:
         cells = t.add_row().cells
+        C.no_split(t.rows[-1])
         if row.get("_break"):
             C.cell_text(cells[0], row["wk"], 8.5, True); m_ = cells[1].merge(cells[len(cols) - 1])
             C.cell_text(m_, row["substrand"], 9, True, WD_ALIGN_PARAGRAPH.CENTER); C.shade(m_, "E7E6E6") if hasattr(C, "shade") else None
@@ -141,7 +142,7 @@ def build(content, path, layout=None):
         for i, (k, _) in enumerate(cols):
             v = row.get(k, "")
             if k == "substrand" and row.get("_unit_title"): v = f"{v}\n({row['_unit_title']})"      # sample: sub-strand with the lesson topic in brackets
-            C.cell_text(cells[i], v, 8.5)
+            C.cell_text(cells[i], v, 7.5)
         prev_strand = row.get("strand")
     C.fixed(t, widths)
     d.save(path)

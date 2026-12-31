@@ -25,7 +25,7 @@ def build(content, path, layout=None):
         p = d.add_paragraph(); r = p.add_run(f"{lab}: "); r.bold = True; r.font.size = Pt(F); r2 = p.add_run(val); r2.font.size = Pt(F)
     p = d.add_paragraph(); r = p.add_run("SPECIFIC LEARNING OUTCOMES: "); r.bold = True
     p.add_run("By the end of the lesson, the learner should be able to:")
-    C.numbered(d, L["outcomes"], "alpha", F)
+    C.numbered(d, [C.clean_outcome_label(x) for x in L["outcomes"]], "alpha", F)
     C.heading(d, "KEY INQUIRY QUESTION (S)", F)
     C.numbered(d, L["kiq"] or [U.inquiry_for({"title": L.get("title", "the lesson"), "focus": m.get("substrand") or L.get("title", "the lesson")}, {"name": m.get("learning_area", "")})], "alpha", F)
     C.heading(d, "LEARNING RESOURCES", F)
@@ -64,7 +64,7 @@ def build_sample(content, path):
         if val: r2 = p.add_run(val); r2.font.size = Pt(F)
     lab("STRAND: ", m["strand"].upper()); lab("SUB STRAND: ", f"{m['substrand']} ({L['title']})")
     lab("SPECIFIC LEARNING OUTCOMES: ", "by the end of the lesson, the learner should be able to:")
-    for l, x in zip("abc", L["outcomes"]): C.para(d, f"{l}) {x}", F)
+    for l, x in zip("abc", L["outcomes"]): C.para(d, f"{l}) {C.clean_outcome_label(x)}", F)
     lab("KEY INQUIRY QUESTION (S)")
     for x in L["kiq"] or [U.inquiry_for({"title": L.get("title", "the lesson"), "focus": m.get("substrand") or L.get("title", "the lesson")}, {"name": m.get("learning_area", "")})]: C.para(d, x, F)
     lab("LEARNING RESOURCES")

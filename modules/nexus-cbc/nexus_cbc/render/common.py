@@ -1,4 +1,4 @@
-import os
+import os, re
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.section import WD_ORIENT
@@ -65,6 +65,11 @@ def no_split(row):
     trPr = row._tr.get_or_add_trPr(); c = OxmlElement("w:cantSplit"); c.set(qn("w:val"), "true"); trPr.append(c)
 
 
+def clean_outcome_label(text):
+    """Remove cognitive-category labels from displayed learner outcomes."""
+    return re.sub(r"^\s*(?:knowledge|skill|attitude)\s*:\s*", "", str(text or ""), flags=re.I).strip()
+
+
 def cell_text(cell, text, size=9, bold=False, align=None):
     """Write text into a cell; '\n' = new paragraph; lines starting with '- ' become dash bullets."""
     cell.paragraphs[0].text = ""
@@ -73,8 +78,18 @@ def cell_text(cell, text, size=9, bold=False, align=None):
         p = cell.paragraphs[0] if first else cell.add_paragraph()
         first = False
         p.paragraph_format.space_after = Pt(1)
+        p.paragraph_format.line_spacing = 1.0
         if align: p.alignment = align
         r = p.add_run(line); r.font.size = Pt(size); r.bold = bold; r.font.name = FONT
+    tcPr = cell._tc.get_or_add_tcPr()
+    tcMar = tcPr.first_child_found_in("w:tcMar")
+    if tcMar is None:
+        tcMar = OxmlElement("w:tcMar"); tcPr.append(tcMar)
+    for side in ("top", "start", "bottom", "end"):
+        node = tcMar.find(qn(f"w:{side}"))
+        if node is None:
+            node = OxmlElement(f"w:{side}"); tcMar.append(node)
+        node.set(qn("w:w"), "55"); node.set(qn("w:type"), "dxa")
     return cell
 
 

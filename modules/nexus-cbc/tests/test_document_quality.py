@@ -30,6 +30,26 @@ class DocumentQualityTest(unittest.TestCase):
         self.assertGreater(len({row["experience"] for row in result}), 1)
         self.assertGreater(len({row["outcome"] for row in result}), 1)
 
+    def test_outcome_category_labels_are_not_shown_in_scheme_cells(self):
+        rows = [{
+            "ctx": {"id": 1, "name": "Linear functions", "strand_name": "Algebra"},
+            "unit": {"id": 9, "title": "Function models", "detail": {
+                "focus": "Function models", "stage": "", "resources": ["graph paper"],
+                "outcomes": {
+                    "knowledge": "Knowledge: Identify key features of linear and quadratic functions",
+                    "skill": "Skill: Construct and interpret a function model from given data",
+                    "attitude": "Attitude: Value checking whether a model fits its context",
+                }, "assessment_kind": "written"
+            }},
+            "links": {"exp": [{"idx": 1, "text": "Learners construct graphs."}], "kiq": [{"text": "How does the graph fit the data?"}]},
+            "wk": 1, "lsn": 1, "first_of_week": True,
+        }]
+        result = scheme_rows(rows)
+        self.assertNotIn("Knowledge:", result[0]["outcome"])
+        self.assertNotIn("Skill:", result[0]["outcome"])
+        self.assertNotIn("Attitude:", result[0]["outcome"])
+        self.assertIn("Identify key features", result[0]["outcome"])
+
     def test_saved_legacy_warning_is_repaired_on_load(self):
         content = {"kind": "scheme", "rows": [{"kiq": "[REVIEW: no official inquiry question available]", "_unit_title": "Formal Presentations", "substrand": "Formal Presentations", "strand": "Oral Communication"}]}
         repaired = _repair_generated_content(content)
