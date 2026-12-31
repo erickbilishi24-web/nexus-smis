@@ -41,19 +41,22 @@ def _area(value, grade):
 
 
 def _repair_existing_provisional_names(con):
-    """Align records seeded by earlier package versions with the selector catalogue."""
-    rows = con.execute("SELECT id,grade,learning_area FROM curriculum_document WHERE train_status='AI_PROVISIONAL'").fetchall()
+    """Align legacy records with the selector catalogue without demoting official content."""
+    rows = con.execute("SELECT id,grade,learning_area,train_status,is_active FROM curriculum_document").fetchall()
     for row in rows:
         grade, area = _grade(row["grade"]), _area(row["learning_area"], row["grade"])
-        if grade == row["grade"] and area == row["learning_area"]:
-            continue
         official = con.execute(
-            "SELECT id FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) AND is_active=1 AND train_status<>'AI_PROVISIONAL' LIMIT 1",
-            (grade, area),
+            "SELECT id FROM curriculum_document WHERE grade=? AND lower(learning_area)=lower(?) AND is_active=1 AND train_status<>'AI_PROVISIONAL' AND id<>? LIMIT 1",
+            (grade, area, row["id"]),
         ).fetchone()
+        active = row["is_active"]
+        if row["train_status"] == "AI_PROVISIONAL" and official:
+            active = 0
+        if grade == row["grade"] and area == row["learning_area"] and active == row["is_active"]:
+            continue
         con.execute(
             "UPDATE curriculum_document SET grade=?, learning_area=?, family_key=?, is_active=? WHERE id=?",
-            (grade, area, f"{grade}|{area.lower()}", 0 if official else 1, row["id"]),
+            (grade, area, f"{grade}|{area.lower()}", active, row["id"]),
         )
 
 

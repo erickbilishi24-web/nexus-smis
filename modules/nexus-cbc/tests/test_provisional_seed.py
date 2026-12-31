@@ -122,6 +122,21 @@ class ProvisionalSeedTest(unittest.TestCase):
             self.assertIn("Cells", units[0][0])
             con.close()
 
+    def test_legacy_official_names_are_normalized_for_selector(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump({"format": "nexus-ai-provisional-v1", "records": []}, fh)
+            con = db.connect(os.path.join(tmp, "cbc.sqlite"))
+            con.execute("""insert into curriculum_document
+                (file_name,sha256,grade,learning_area,curriculum_version,status,ingested_at,family_key,version_no,is_active,train_status)
+                values(?,?,?,?,?,?,?,?,?,?,?)""", ("official.pdf", "official-legacy", "Grade 11", "ICT Skills", "2024", "extracted", db.now(), "Grade 11|ict skills", 1, 1, "extracted"))
+            con.commit()
+            provisional.seed(con, package)
+            row = con.execute("select grade,learning_area,is_active from curriculum_document where sha256='official-legacy'").fetchone()
+            self.assertEqual(tuple(row), ("11", "Information and Communication Technology", 1))
+            con.close()
+
     def test_existing_active_design_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
             package = os.path.join(tmp, "package.json")
