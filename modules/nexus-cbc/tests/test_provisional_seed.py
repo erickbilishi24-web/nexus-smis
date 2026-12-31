@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import threading
 import unittest
 
 from nexus_cbc import db, provisional
@@ -39,6 +40,36 @@ class ProvisionalSeedTest(unittest.TestCase):
             unit = con.execute("select status,generator from teachable_unit").fetchone()
             self.assertEqual(tuple(unit), ("DRAFT_REVIEW_REQUIRED", "AI-provisional"))
             con.close()
+
+    def test_concurrent_worker_startup_is_serialized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = os.path.join(tmp, "package.json")
+            payload = {
+                "format": "nexus-ai-provisional-v1",
+                "records": [{"sha256": "concurrent-v1", "grade": "Grade 11", "learning_area": "Biology", "strands": []}],
+            }
+            with open(package, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            db_path = os.path.join(tmp, "cbc.sqlite")
+            results, errors = [], []
+
+            def worker():
+                con = db.connect(db_path)
+                try:
+                    results.append(provisional.seed(con, package))
+                except BaseException as exc:  # surface worker failures in the test thread
+                    errors.append(exc)
+                finally:
+                    con.close()
+
+            threads = [threading.Thread(target=worker) for _ in range(2)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(sum(result["imported"] for result in results), 1)
+            self.assertEqual(sum(result["skipped"] for result in results), 1)
 
     def test_existing_active_design_is_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

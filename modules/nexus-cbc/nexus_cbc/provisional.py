@@ -23,7 +23,12 @@ def seed(con, package_path):
         payload = json.load(fh)
     if payload.get("format") != "nexus-ai-provisional-v1":
         raise ValueError("unsupported AI-provisional curriculum package")
+    # Gunicorn starts more than one worker.  Serialize the check-and-insert
+    # sequence so two workers cannot both observe a missing SHA and collide
+    # on curriculum_document.sha256 during startup.
+    con.execute("BEGIN IMMEDIATE")
     imported = skipped = unit_count = 0
+    indexed_doc_ids = []
     for item in payload.get("records", []):
         grade, area = str(item.get("grade", "")).strip(), str(item.get("learning_area", "")).strip()
         if not grade or not area:
@@ -66,7 +71,9 @@ def seed(con, package_path):
                 for unit in sub.get("units", []):
                     con.execute("INSERT INTO teachable_unit(sub_strand_id,seq,title,detail,status,generator,confidence,created_at) VALUES(?,?,?,?,?,?,?,?)", (sid, unit.get("seq", 1), unit.get("title", ""), json.dumps(unit.get("detail") or {}, ensure_ascii=False), "DRAFT_REVIEW_REQUIRED", "AI-provisional", float(unit.get("confidence") or 0.25), db.now()))
                     unit_count += 1
-        curriculum.index_document(con, doc_id)
+        indexed_doc_ids.append(doc_id)
         imported += 1
     con.commit()
+    for doc_id in indexed_doc_ids:
+        curriculum.index_document(con, doc_id)
     return {"imported": imported, "skipped": skipped, "units": unit_count}
