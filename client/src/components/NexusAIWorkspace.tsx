@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
-  ArrowLeft,
   Copy,
   Download,
   ExternalLink,
@@ -10,18 +9,15 @@ import {
   History,
   Image as ImageIcon,
   Loader2,
-  MessageCircle,
   Mic2,
   Music2,
   Printer,
-  QrCode,
   Save,
   Settings2,
   ShieldCheck,
   Sparkles,
   Upload,
   Video,
-  WandSparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -29,7 +25,6 @@ import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
 import { NexusDriveLibrary } from "@/components/NexusDriveLibrary";
 
 type Tab =
-  | "studio"
   | "professional-documents"
   | "media"
   | "drive"
@@ -49,8 +44,7 @@ type Doc = {
   body: string;
   createdAt: string | Date;
 };
-const tabs: Array<[Tab, string, typeof WandSparkles]> = [
-  ["studio", "AMAL AI", WandSparkles],
+const tabs: Array<[Tab, string, typeof FileText]> = [
   ["professional-documents", "PROFESSIONAL DOCUMENTS", FileText],
   ["media", "MEDIA STUDIO", Sparkles],
   ["drive", "Drive Library", FolderOpen],
@@ -60,7 +54,7 @@ const tabs: Array<[Tab, string, typeof WandSparkles]> = [
   ["settings", "AI Settings", Settings2],
 ];
 export function NexusAIWorkspace({ onHome }: { onHome?: () => void }) {
-  const [tab, setTab] = useState<Tab>("studio");
+  const [tab, setTab] = useState<Tab>("professional-documents");
   const [language, setLanguage] = useState("English");
   const [difficulty, setDifficulty] = useState("Medium");
   const [format, setFormat] = useState("Word");
@@ -161,7 +155,7 @@ export function NexusAIWorkspace({ onHome }: { onHome?: () => void }) {
         </div>
       </section>
       <nav
-        className="grid grid-cols-2 gap-2 rounded-xl border border-[#d8ded7] bg-[#fffefa] p-2 sm:grid-cols-3 lg:grid-cols-7"
+        className="grid grid-cols-2 gap-2 rounded-xl border border-[#d8ded7] bg-[#fffefa] p-2 sm:grid-cols-3 lg:grid-cols-6"
         aria-label="NEXUS AI sections"
       >
         {tabs.map(([key, label, Icon]) => (
@@ -176,9 +170,6 @@ export function NexusAIWorkspace({ onHome }: { onHome?: () => void }) {
           </button>
         ))}
       </nav>
-      {tab === "studio" && (
-        <ProfessionalDocumentStudio onHome={onHome} />
-      )}{" "}
       {tab === "professional-documents" && <CbcProfessionalDocuments />}{" "}
       {tab === "media" && (
         <MediaStudio
@@ -303,9 +294,6 @@ export function NexusAIWorkspace({ onHome }: { onHome?: () => void }) {
     </div>
   );
 }
-function ProfessionalDocumentStudio({ onHome }: { onHome?: () => void }) {
-  return <AmalStudio onHome={onHome} />;
-}
 function CbcProfessionalDocuments() {
   return (
     <section className="overflow-hidden rounded-[1.15rem] border border-[#cfdcd1] bg-[#173f35] shadow-[0_16px_40px_rgb(38_63_49_/_10%)]">
@@ -325,113 +313,6 @@ function CbcProfessionalDocuments() {
         src="/cbc-records"
         className="h-[calc(100svh-15rem)] min-h-[48rem] w-full border-0 bg-white"
       />
-    </section>
-  );
-}
-function AmalStudio({ onHome }: { onHome?: () => void }) {
-  const openAmal = () =>
-    window.open(
-      "https://platform.amal.education/",
-      "_blank",
-      "noopener,noreferrer"
-    );
-  const amalChatUrl =
-    "https://wa.me/254116835557?text=Hello%20Amal%20Chatbot%2C%20I%20would%20like%20help%20creating%20a%20professional%20school%20document.";
-  const [showQr, setShowQr] = useState(false);
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=${encodeURIComponent(amalChatUrl)}`;
-  return (
-    <section className="amal-studio overflow-hidden rounded-[1.15rem] border border-[#cfdcd1] bg-[#173f35] shadow-[0_16px_40px_rgb(38_63_49_/_10%)]">
-      <header className="flex min-h-16 items-center gap-3 border-b border-white/15 bg-[#1d5144] px-4 py-3 text-white sm:px-5">
-        <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-[#fffefa] p-1">
-          <img
-            src="/manus-storage/nexus-smis-logo_37d2287e.png"
-            alt="Nexus-smis logo"
-            className="h-full w-full object-contain"
-          />
-        </span>
-        <div>
-          <p className="text-sm font-bold tracking-tight">Nexus-smis</p>
-          <p className="text-[.65rem] uppercase tracking-[.14em] text-[#c6dfd1]">
-            Amal AI service
-          </p>
-        </div>
-      </header>
-      <div className="flex h-[calc(100svh-15rem)] min-h-[34rem] items-center justify-center bg-[#f7f4ed] p-6">
-        <div className="flex w-full max-w-md flex-col items-center rounded-[1.25rem] border border-[#cfdcd1] bg-[#fffefa] p-8 text-center shadow-[0_16px_35px_rgb(38_63_49_/_10%)] sm:p-10">
-          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#e7f0e7] text-[#1d6a57]">
-            <WandSparkles size={30} />
-          </span>
-          <h2 className="mt-5 font-editorial text-3xl text-[#193d32]">
-            NEXUS AI Document Generation
-          </h2>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <button type="button" onClick={openAmal} className="action-button">
-              <ExternalLink size={15} />
-              Open Amal
-            </button>
-            <a
-              href={amalChatUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="action-button bg-[#25D366] text-white hover:bg-[#1fba59]"
-              aria-label="Chat with Amal Chatbot on WhatsApp"
-            >
-              <MessageCircle size={15} />
-              Amal Chatbot
-            </a>
-            <button
-              type="button"
-              onClick={() => setShowQr(value => !value)}
-              className="quiet-button"
-              aria-expanded={showQr}
-              aria-controls="amal-whatsapp-qr"
-            >
-              <QrCode size={15} />
-              {showQr ? "Hide QR Code" : "View QR Code"}
-            </button>
-          </div>
-          {showQr && (
-            <div
-              id="amal-whatsapp-qr"
-              className="mt-5 rounded-xl border border-[#d8ded7] bg-white p-4"
-            >
-              <p className="text-sm font-bold text-[#28483f]">
-                Scan to chat with Amal on WhatsApp
-              </p>
-              <img
-                src={qrCodeUrl}
-                alt="QR code linking to the Amal WhatsApp Chatbot"
-                className="mx-auto mt-3 h-60 w-60 rounded-lg border border-[#e7e2d7] p-2"
-                loading="lazy"
-              />
-              <p className="mt-3 text-xs text-[#62736a]">
-                WhatsApp: +254 116 835557
-              </p>
-              <a
-                href={amalChatUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-flex text-xs font-bold text-[#1d6a57] underline underline-offset-2"
-              >
-                Open WhatsApp directly
-              </a>
-            </div>
-          )}
-          <p className="mt-4 max-w-sm text-sm leading-6 text-[#62736a]">
-            Amal supports AI-assisted lesson planning, educational content
-            creation, curriculum-aligned resources, and professional school
-            document generation.
-          </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={onHome}
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#fffefa] px-4 py-3 text-sm font-extrabold text-[#17483b] shadow-[0_10px_25px_rgb(0_0_0_/_22%)] ring-2 ring-[#d9b15f] transition hover:-translate-y-0.5 hover:bg-[#f4f8f2] sm:right-7"
-      >
-        <ArrowLeft size={16} />
-        Nexus HomeTab
-      </button>
     </section>
   );
 }
