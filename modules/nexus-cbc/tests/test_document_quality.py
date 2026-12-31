@@ -2,7 +2,7 @@ import unittest
 
 from nexus_cbc import units
 from nexus_cbc.render.scheme import scheme_rows
-from nexus_cbc.service import _repair_generated_content
+from nexus_cbc.service import _repair_generated_content, validate_lesson
 
 
 class DocumentQualityTest(unittest.TestCase):
@@ -55,6 +55,13 @@ class DocumentQualityTest(unittest.TestCase):
         repaired = _repair_generated_content(content)
         self.assertNotIn("[REVIEW:", repaired["rows"][0]["kiq"])
         self.assertIn("formal presentations", repaired["rows"][0]["kiq"].lower())
+
+    def test_provisional_generated_inquiry_question_is_accepted(self):
+        unit = {"title": "Torque and rotational equilibrium"}
+        lesson = {"title": unit["title"], "outcomes": ["a", "b", "c"],
+                  "steps": [("STEP 1", []), ("STEP 2", []), ("STEP 3", []), ("STEP 4", [])],
+                  "kiq": ["How does torque affect balance?"], "resources": ["metre rule"]}
+        self.assertEqual(validate_lesson({}, unit, lesson, {"kiq": []}), [])
 
 
 if __name__ == "__main__":

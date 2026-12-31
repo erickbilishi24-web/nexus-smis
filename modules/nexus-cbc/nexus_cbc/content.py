@@ -27,13 +27,18 @@ def pick_notes(notes, text, k=1):
 def lower1(s): return s[:1].lower() + s[1:] if s else s
 
 
+def clean_outcome_label(text):
+    """Remove category labels from learner-facing outcome statements."""
+    return re.sub(r"^\s*(?:knowledge|skill|attitude)\s*:\s*", "", str(text or ""), flags=re.I).strip()
+
+
 def heuristic_lesson(ctx, unit, prev_unit, next_unit, links):
     d = unit["detail"]; o = d["outcomes"]
     exps = [e["text"] for e in links["exp"]]
     exp1 = exps[0] if exps else f"{lower1(d['focus'])}"
     kiq = [k["text"] for k in links["kiq"]] or [U.inquiry_for({"title": unit["title"], "focus": d["focus"]}, ctx)]
     res = d.get("resources") or U.resources_for(ctx, {"title": unit["title"], "focus": d["focus"], "exp_idx": [e["idx"] for e in links["exp"]]})
-    focus = lower1(d["focus"])
+    focus = lower1(d["focus"]).rstrip(". ")
     act_text = " ".join(exps) + " " + d["focus"]
     ctxhint = next((h for rx, h in CONTEXT_HINTS if re.search(rx, act_text, re.I)), "")
     comp = pick_notes(ctx["competencies"], act_text)
@@ -45,31 +50,31 @@ def heuristic_lesson(ctx, unit, prev_unit, next_unit, links):
     stage = d.get("stage")
     from .learn import pedagogy as PED
     fam, _fc = PED.family_of(ctx)
-    c = {"title": unit["title"], "outcomes": [o["knowledge"], o["skill"], o["attitude"]], "kiq": kiq, "resources": res,
+    c = {"title": unit["title"], "outcomes": [clean_outcome_label(o["knowledge"]), clean_outcome_label(o["skill"]), clean_outcome_label(o["attitude"])], "kiq": kiq, "resources": res,
          "organisation": "Learning will take place in the classroom (or the school compound where the activity requires). Learners will work individually, in pairs and in small groups."}
     c["introduction"] = [
         (f"Link the lesson to the previous lesson on: {prev_t}" if prev_t else f"Link the lesson to what learners already know about {ctx['name'].lower()} from earlier work"),
-        f"State the lesson intention: today learners will {focus}",
+        f"State the lesson intention: today learners will work with {focus}.",
     ]
     s1 = [
         (f"Ask a recall question: \"What did we learn in the previous lesson on {lower1(prev_t)}?\" Expected response: learners briefly state the main idea of the previous lesson." if prev_t
          else f"Ask a recall question on prior knowledge needed for {lower1(unit['title'])}. Expected response: learners state what they already know."),
-        f"Show one clear introductory example or demonstration of how to {focus}, using {', '.join(res[:3]).lower()}.",
+        f"Show one clear introductory example or demonstration involving {focus}, using {', '.join(res[:3]).lower()}.",
         "Ask learners to describe what they observe and invite two or three responses.",
     ]
-    s2 = [f"Group the learners and guide them to {lower1(exp1)}" + ("" if exp1.endswith(".") else "."),
+    s2 = [f"Group the learners and guide them through this activity: {lower1(exp1)}" + ("" if exp1.endswith(".") else "."),
           "Move round the groups asking: \"What are you doing? Why? How can you check your answer?\"",
           ("Ask the key inquiry question: \"" + kiq[0] + "\" and note learners' ideas on the board." if kiq else "Ask learners to explain each step they take."),
           "Listen for common errors and clarify misconceptions by modelling the correct procedure.",
           "Expected learner actions: learners carry out the activity in turns, record their results and explain their reasoning to the group."]
     if ctxhint: s2.append(ctxhint)
-    s3 = [f"Individually or in groups, learners {focus}. Give 3 to 5 graded tasks, starting with simple ones and moving to real-life situations.",
+    s3 = [f"Individually or in groups, learners work with {focus}. Give 3 to 5 graded tasks, starting with simple ones and moving to real-life situations.",
           "Learners record their work in their exercise books or on manila paper.",
           "Move round to observe and support learners who need help; assess using the exercises and observation."]
     s4 = ["Groups exchange their work and compare answers.",
           "Learners explain their reasoning and justify their responses to the class.",
           "Learners correct errors with teacher and peer feedback.",
-          f"Selected learners demonstrate how to {focus} to the class."]
+          f"Selected learners demonstrate their work with {focus} to the class."]
     integ = []
     if comp: integ.append("Core competency: " + comp[0])
     if val: integ.append("Value: " + val[0])
@@ -88,7 +93,7 @@ def heuristic_lesson(ctx, unit, prev_unit, next_unit, links):
     c["integrated"] = integ     # kept for audit / the teacher's checking only; not printed as a separate section
     c["conclusion"] = [f"Ask learners to share what they have learnt about {lower1(unit['title'])} and to correct or demonstrate one example.",
                        "Assess them based on their responses.", "Conclude by emphasising the main points."]
-    c["extended"] = [f"Learners to {focus} at home or using locally available materials, and be ready to share in the next lesson" +
+    c["extended"] = [f"Learners practise working with {focus} at home or using locally available materials, and be ready to share in the next lesson" +
                      (f" ({next_t})." if next_t else ".")]
     c["generator"] = "heuristic-v1"
     return c
@@ -116,6 +121,7 @@ class LLMContent:
         txt = self.transport(self.SYSTEM, ask)
         c = json.loads(re.search(r"\{.*\}", txt, re.S).group(0))
         c["steps"] = [tuple(s) for s in c["steps"]]
+        c["outcomes"] = [clean_outcome_label(x) for x in c.get("outcomes", [])]
         c["generator"] = "llm"
         return c
 
@@ -134,7 +140,7 @@ def notes_outline(ctx, unit, links):
     d = unit["detail"]
     kv = [w for w in re.findall(r"[A-Za-z][A-Za-z\-]{4,}", unit["title"] + " " + d["focus"]) if w.lower() not in U.STOP][:6]
     return {"title": unit["title"], "intro": f"These notes support the lesson '{unit['title']}' in {ctx['name']} (Grade {ctx['grade']} {ctx['learning_area']}).",
-            "outcomes": [d["outcomes"]["knowledge"], d["outcomes"]["skill"], d["outcomes"]["attitude"]],
+            "outcomes": [clean_outcome_label(d["outcomes"]["knowledge"]), clean_outcome_label(d["outcomes"]["skill"]), clean_outcome_label(d["outcomes"]["attitude"])],
             "key_terms": sorted(set(kv), key=str.lower), "activities": [e["text"] for e in links["exp"]],
             "kiq": [k["text"] for k in links["kiq"]], "generator": "outline"}
 

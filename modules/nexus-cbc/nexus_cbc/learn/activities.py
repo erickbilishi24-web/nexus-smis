@@ -78,10 +78,10 @@ def generic(fam, unit_title, focus, ctxhint=""):
     cx = FAMILY_CTX.get(fam, FAMILY_CTX["general"])
     hint = (" " + ctxhint) if ctxhint else ""
     return {
-        "a1": f"Ask a learner to show how to {focus} using an example from {cx}, while the class watches and says what they notice.",
-        "a2": f"In groups, learners choose an example from {cx} and use it to {focus}; each member takes a turn and the group checks the result." + hint,
-        "a3": f"Each learner makes their own example from {cx} to {focus} and records it.",
-        "a4": f"a learner from each group presents their example from {cx} and explains how they {focus}.",
+        "a1": f"Ask a learner to demonstrate {focus} using an example from {cx}, while the class watches and says what they notice.",
+        "a2": f"In groups, learners choose an example from {cx} and apply {focus}; each member takes a turn and the group checks the result." + hint,
+        "a3": f"Each learner makes their own example from {cx} and applies {focus} to it, then records the result.",
+        "a4": f"a learner from each group presents their example from {cx} and explains how they applied {focus}.",
     }
 
 

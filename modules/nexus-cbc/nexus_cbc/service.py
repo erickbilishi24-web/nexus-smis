@@ -343,9 +343,13 @@ def validate_lesson(ctx, unit, L, links):
     p = K.validate_lesson(L)
     if not L.get("title") or L["title"] != unit["title"]: p.append("lesson title does not match selected teachable unit")
     off = {k["text"] for k in links["kiq"]}
-    for q in L.get("kiq", []):
-        if q not in off: p.append("inquiry question is not an official KICD question")
-    if not L.get("kiq"): pass
+    # Official questions remain authoritative when stored. AI-provisional units may
+    # have no stored question, so their topic-specific generated question is valid.
+    if off:
+        for q in L.get("kiq", []):
+            if q not in off: p.append("inquiry question is not an official KICD question")
+    elif not L.get("kiq"):
+        p.append("lesson plan needs a key inquiry question")
     return p
 
 
